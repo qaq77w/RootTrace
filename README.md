@@ -82,7 +82,7 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 更新流程：
 
 1. 应用读取仓库根目录的 `update.json`：
-   `https://raw.githubusercontent.com/qaq77w/RootTrace/main/update.json`
+   `https://raw.githubusercontent.com/qaq77w/RootTrace/refs/heads/main/update.json`
 2. 比较文件中的 `versionCode` 与已安装应用的版本代码。
 3. 发现更大版本时显示新版本号、更新说明、“下载更新”和“暂不更新”按钮；更新不是强制的。
 4. 点击“下载更新”后由系统 DownloadManager 下载 APK；点击“暂不更新”会记住该版本，后续自动检查不再提示，仍可手动检查。

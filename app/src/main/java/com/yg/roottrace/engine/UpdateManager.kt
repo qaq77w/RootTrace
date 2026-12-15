@@ -24,10 +24,23 @@ data class UpdateInfo(
  */
 object UpdateManager {
     const val REPO_URL = "https://github.com/qaq77w/RootTrace"
-    const val UPDATE_JSON_URL = "https://raw.githubusercontent.com/qaq77w/RootTrace/main/update.json"
+    const val UPDATE_JSON_URL = "https://raw.githubusercontent.com/qaq77w/RootTrace/refs/heads/main/update.json"
+    private const val UPDATE_JSON_MIRROR = "https://cdn.jsdelivr.net/gh/qaq77w/RootTrace@main/update.json"
 
     suspend fun fetchLatest(): UpdateInfo = withContext(Dispatchers.IO) {
-        val connection = (URL(UPDATE_JSON_URL).openConnection() as HttpURLConnection).apply {
+        var lastError: Throwable? = null
+        for (url in listOf(UPDATE_JSON_URL, UPDATE_JSON_MIRROR)) {
+            try {
+                return@withContext fetchFrom(url)
+            } catch (error: Throwable) {
+                lastError = error
+            }
+        }
+        throw lastError ?: IOException("无法连接更新服务器")
+    }
+
+    private fun fetchFrom(url: String): UpdateInfo {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000
             readTimeout = 8_000
@@ -49,7 +62,7 @@ object UpdateManager {
                 }
                 out.toString()
             }
-            parse(text)
+            return parse(text)
         } finally {
             connection.disconnect()
         }

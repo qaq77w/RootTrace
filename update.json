@@ -1,7 +1,7 @@
 {
   "versionCode": 5,
   "versionName": "1.3.0",
-  "apkUrl": "https://github.com/qaq77w/RootTrace/raw/main/apk/RootTrace-latest.apk",
+  "apkUrl": "https://raw.githubusercontent.com/qaq77w/RootTrace/refs/heads/main/apk/RootTrace-latest.apk",
   "releaseUrl": "https://github.com/qaq77w/RootTrace/releases",
   "notes": "新增 GitHub 在线更新检查、手动检查更新、自动检查开关和设置内的关于页面；启用新的应用图标；安装包分类只显示未安装的 APK，移除结果页，点击首页分类直接进入对应详情。"
 }
