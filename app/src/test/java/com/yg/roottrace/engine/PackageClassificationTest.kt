@@ -1,0 +1,30 @@
+package com.yg.roottrace.engine
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PackageClassificationTest {
+    @Test
+    fun finasuIsARootManager() {
+        assertTrue(ApkInspector.knownRootPackages["me.yuki.fina"] == "FinaSU")
+    }
+
+    @Test
+    fun vulnerabilityRootToolsStayOutOfRootManagers() {
+        val tools = listOf(
+            "com.rootmyvivo",
+            "com.byyc.yciqroot.test",
+            "com.ting.root",
+            "com.kai.exphub",
+            "com.lmhcodes.nrfr.root",
+            "df.root",
+            "roro.stellar.yuehong",
+            "org.lsposed.lsprivilege",
+        )
+        tools.forEach { pkg ->
+            assertTrue("$pkg is not classified as an exploit/temp-root tool", ApkInspector.knownExploitRootPackages.containsKey(pkg))
+            assertFalse("$pkg must not be classified as a Root manager", ApkInspector.knownRootPackages.containsKey(pkg))
+        }
+    }
+}

@@ -1,0 +1,247 @@
+package com.yg.roottrace.ui
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.List
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yg.roottrace.engine.DetectorController
+import com.yg.roottrace.engine.RemovalOutcome
+import com.yg.roottrace.model.ScanCategory
+import com.yg.roottrace.model.TargetGroup
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+
+@Composable
+fun DetectorApp() {
+    RootTraceTheme {
+        val context = LocalContext.current
+        val controller = remember { DetectorController(context) }
+        DisposableEffect(Unit) {
+            onDispose { controller.dispose() }
+        }
+        val state = controller.state
+        val colors = traceColors()
+        val scope = rememberCoroutineScope()
+        var detailGroup by remember { mutableStateOf<TargetGroup?>(null) }
+        var confirmGroup by remember { mutableStateOf<TargetGroup?>(null) }
+        var rulesOpen by remember { mutableStateOf(false) }
+        var aboutOpen by remember { mutableStateOf(false) }
+
+        val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) controller.importApks(uris)
+        }
+        val uninstallLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) controller.startScan()
+        }
+        val storageSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            controller.onStorageAccessReturned(autoStart = true)
+        }
+        val legacyStorageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            controller.onStorageAccessReturned(autoStart = true)
+        }
+        val pickApk = {
+            if (!state.scanning) apkPicker.launch(arrayOf("*/*"))
+        }
+        val scanStorageApks = {
+            if (!state.scanning) {
+                if (controller.hasStorageAccess()) {
+                    controller.openCategory(ScanCategory.PACKAGE)
+                    controller.startScan()
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val appSettings = Intent(
+                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:${context.packageName}"),
+                    )
+                    runCatching { storageSettingsLauncher.launch(appSettings) }
+                        .recoverCatching {
+                            storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                        }
+                        .onFailure {
+                            Toast.makeText(context, "无法打开所有文件访问设置", Toast.LENGTH_SHORT).show()
+                        }
+                } else {
+                    legacyStorageLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE))
+                }
+            }
+        }
+
+        LaunchedEffect(state.message?.id) {
+            val message = state.message ?: return@LaunchedEffect
+            Toast.makeText(context, message.text, Toast.LENGTH_SHORT).show()
+            controller.consumeMessage()
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    when {
+                        state.tab == 1 && aboutOpen -> AboutScreen(
+                            controller = controller,
+                            onBack = { aboutOpen = false },
+                            onOpenRules = { rulesOpen = true },
+                        )
+                        state.tab == 1 -> SettingsScreen(
+                            controller = controller,
+                            onScanStorageApks = scanStorageApks,
+                            onOpenAbout = { aboutOpen = true },
+                        )
+                        state.categoryFilter != null -> CategoryScreen(
+                            controller = controller,
+                            category = state.categoryFilter,
+                            onBack = controller::goHome,
+                            onScanStorageApks = scanStorageApks,
+                            onOpenTarget = { group -> detailGroup = group },
+                        )
+                        else -> HomeScreen(
+                            controller = controller,
+                            onPickApk = pickApk,
+                            onScanStorageApks = scanStorageApks,
+                        )
+                    }
+                }
+                BottomNav(
+                    selected = if (state.tab == 1) 1 else 0,
+                    onSelect = { index ->
+                        aboutOpen = false
+                        if (index == 1) controller.selectTab(1) else controller.goHome()
+                    },
+                )
+            }
+        }
+
+        detailGroup?.let { group ->
+            TargetDetailDialog(
+                group = group,
+                onDismiss = { detailGroup = null },
+                onRemove = {
+                    detailGroup = null
+                    confirmGroup = group
+                },
+            )
+        }
+
+        confirmGroup?.let { group ->
+            RemoveConfirmDialog(
+                group = group,
+                onDismiss = { confirmGroup = null },
+                onConfirm = {
+                    confirmGroup = null
+                    scope.launch {
+                        val outcome = controller.removeGroup(group)
+                        if (outcome is RemovalOutcome.LaunchSystemUninstall) {
+                            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:${outcome.packageName}")).apply {
+                                putExtra(Intent.EXTRA_RETURN_RESULT, true)
+                            }
+                            runCatching { uninstallLauncher.launch(intent) }
+                                .onFailure { Toast.makeText(context, "未能打开系统卸载界面", Toast.LENGTH_SHORT).show() }
+                        }
+                    }
+                },
+            )
+        }
+
+        if (rulesOpen) {
+            RuleLibraryDialog(onDismiss = { rulesOpen = false })
+        }
+    }
+}
+
+@Composable
+private fun BottomNav(selected: Int, onSelect: (Int) -> Unit) {
+    val colors = traceColors()
+    val items: List<Pair<String, ImageVector>> = listOf(
+        "检测" to Icons.Rounded.Shield,
+        "设置" to Icons.Rounded.Settings,
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 4.dp, bottom = 9.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(colors.surface)
+            .padding(6.dp),
+    ) {
+        items.forEachIndexed { index, (label, icon) ->
+            val active = index == selected
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (active) colors.accentSoft else Color.Transparent)
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (active) colors.accent else colors.textTertiary,
+                    modifier = Modifier.size(19.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    color = if (active) colors.accent else colors.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+        }
+    }
+}
