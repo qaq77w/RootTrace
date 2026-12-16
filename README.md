@@ -1,10 +1,10 @@
-# 根迹扫描 (RootTrace) v1.3.0
+# 根迹扫描 (RootTrace) v1.4.0
 
 本地安卓环境与安装包检测工具，KernelSU 风格首页 + HyperOS / MIUI 配色。
 
 - 仓库：[github.com/qaq77w/RootTrace](https://github.com/qaq77w/RootTrace)
 - 最新 APK：[apk/RootTrace-latest.apk](apk/RootTrace-latest.apk)
-- 当前版本 APK：[apk/RootTrace-v1.3.0.apk](apk/RootTrace-v1.3.0.apk)
+- 当前版本 APK：[apk/RootTrace-v1.4.0.apk](apk/RootTrace-v1.4.0.apk)
 - 更新配置：[update.json](update.json)
 
 ## 应用用来做什么
@@ -15,7 +15,7 @@
 
 1. **ACE 检测**
 2. **Root 环境**
-3. **提权软件**
+3. **漏洞检测**
 4. **LSP 模块**
 5. **安装包**
 
@@ -50,13 +50,15 @@ ACE 不再显示 LSP 模块、Root 管理器或 Root 脚本，也不再使用自
 
 FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` 会命中 `ROOT-MGR-002`。
 
-### 提权软件
-专门显示“通过漏洞获取临时 Root”的软件和脚本，替代原来的“外挂/工具”分类：
+### 漏洞检测
+原“提权软件”模块更名为“漏洞检测”，分类图标改为 Linux 企鹅 + 高危警告三角。检测目标里是否出现公开 CVE 编号，并且联网读取 CVE 官方记录，在命中下面显示完整漏洞名称。
 
-- 应用：RootMyVivo、YcIQRootv2 Test、月虹提权助手 (`roro.stellar.yuehong`)、DirtyFrag (`df.root`)、GhostLock / LSPrivilege (`org.lsposed.lsprivilege`)、KSuRoot、KuiRoot、Nrfr Root、KingRoot、TowelRoot 等
-- 脚本：CVE 编号 + root 动作，TowelRoot / DirtyPipe / DirtyCow 等提权工具名/文件名
+- **CVE 编号检测** (`VULN-CVE-001`)：扫描 App、APK、文件、脚本里的 `CVE-YYYY-NNNNN` 编号。例如 GhostLock / LSPrivilege、RootMyVivo、YcIQRoot、KSuRoot、KuiRoot 中包含 `CVE-2026-43499` 等漏洞编号时，会列出 CVE 并在命中卡片和详情里显示官方完整名称。
+- **CVE 官方记录**：通过 CVE Program 公开 API `https://cveawg.mitre.org/api/cve/<CVE>` 读取标题与描述，链接到 `cve.org` 对应记录；查询结果按 CVE 编号缓存在本机。对应漏洞记录没有标题时使用官方描述。
+- **扫描范围**：脚本和文本资产会扫描 CVE 编号；已经识别为漏洞利用工具的应用以及文件管理器/外部选择的 APK，还会额外扫描 DEX、`resources.arsc` 和原生库。普通应用不会对全部 DEX 做 CVE 深度扫描，以保持扫描速度。
+- **漏洞利用工具** (`VULN-ROOTEXP-002`)：RootMyVivo、YcIQRootv2 Test、月虹提权助手 (`roro.stellar.yuehong`)、DirtyFrag (`df.root`)、GhostLock / LSPrivilege (`org.lsposed.lsprivilege`)、KSuRoot、KuiRoot、Nrfr Root、KingRoot、TowelRoot，以及带有 CVE 编号 + Root 动作的脚本。
 
-提权软件不会再同时出现在 Root 环境中。GameGuardian、自动点击、透视、权限组合等通用外挂规则已经移除。
+漏洞检测结果不会再同时出现在 Root 环境中。GameGuardian、自动点击、透视、权限组合等通用外挂规则已经移除。
 
 ### LSP 模块
 `META-INF/xposed/module.prop`、`java_init.list`、`scope.list`、`assets/xposed_init`、Manifest 的 Xposed 元数据、LSPosed 原生库和管理器。
@@ -78,6 +80,8 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 - GitHub 仓库地址
 - 规则库入口
 - 在线更新
+
+本轮更新还会把仓库更新到 v1.4.0（versionCode 6）；已安装 v1.3.0 的应用可以通过关于页面检测到它。
 
 更新流程：
 
@@ -114,4 +118,4 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 
 APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 
-当前版本 v1.3.0 为 release 构建，使用 Android 默认调试证书签名，可以直接侧载安装。单元测试全部通过。
+当前版本 v1.4.0 为 release 构建，使用 Android 默认调试证书签名，可以直接侧载安装。单元测试全部通过。

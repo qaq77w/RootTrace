@@ -7,7 +7,7 @@ import java.util.Locale
 enum class ScanCategory(val label: String, val compact: String) {
     ACE("ACE 检测", "ACE"),
     ROOT("Root 环境", "Root"),
-    CHEAT("提权软件", "提权"),
+    CHEAT("漏洞检测", "漏洞"),
     LSP("LSP 模块", "LSP"),
     PACKAGE("安装包", "安装包"),
 }
@@ -48,6 +48,7 @@ data class HitSnippet(
     val line: Int? = null,
     val evidence: String,
     val removable: Boolean = false,
+    val cveId: String? = null,
 )
 
 data class RuleMatch(
@@ -129,6 +130,7 @@ data class RawFinding(
     val path: String,
     val evidence: String,
     val line: Int? = null,
+    val cveId: String? = null,
 )
 
 object Aggregation {
@@ -148,15 +150,17 @@ object Aggregation {
                 .replace('\t', ' ')
                 .trim()
                 .take(240)
-            val key = "${finding.ruleId}\u0000${finding.path}\u0000${finding.line}\u0000$cleanEvidence"
+            val key = "${finding.ruleId}\u0000${finding.path}\u0000${finding.line}\u0000${finding.cveId}\u0000$cleanEvidence"
             if (!seen.add(key)) return@forEach
             val snippets = grouped.getOrPut(finding.ruleId) { mutableListOf() }
-            if (snippets.size < maxSnippetsPerRule) {
+            val limit = if (finding.ruleId == "VULN-CVE-001") maxOf(maxSnippetsPerRule, 24) else maxSnippetsPerRule
+            if (snippets.size < limit) {
                 snippets += HitSnippet(
                     path = finding.path,
                     line = finding.line,
                     evidence = cleanEvidence.ifEmpty { "命中规则" },
                     removable = finding.path in removablePaths,
+                    cveId = finding.cveId,
                 )
             }
         }
@@ -172,7 +176,7 @@ object Aggregation {
 
 /** An app identified as a privilege-escalation tool is not a Root manager. */
 fun List<RawFinding>.withoutRootForRootExploit(): List<RawFinding> {
-    val isExploitTool = any { it.ruleId == "CHEAT-ROOTEXP-012" }
+    val isExploitTool = any { it.ruleId == "VULN-ROOTEXP-002" }
     if (!isExploitTool) return this
     return filterNot { RuleCatalog.byId[it.ruleId]?.category == ScanCategory.ROOT }
 }

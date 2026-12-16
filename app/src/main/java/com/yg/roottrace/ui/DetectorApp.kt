@@ -166,6 +166,8 @@ fun DetectorApp() {
         detailGroup?.let { group ->
             TargetDetailDialog(
                 group = group,
+                cveInfos = state.cveInfos,
+                cveLookupActive = state.cveLookupActive,
                 onDismiss = { detailGroup = null },
                 onRemove = {
                     detailGroup = null

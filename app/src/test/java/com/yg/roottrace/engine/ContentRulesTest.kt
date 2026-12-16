@@ -96,9 +96,9 @@ class ContentRulesTest {
         val findings = listOf(
             RawFinding("ROOT-MGR-002", "/data/app/rootmyvivo/base.apk!/assets/ksud", "path"),
             RawFinding("ROOT-BIN-001", "/data/app/yciqroot/base.apk!/assets/su", "path"),
-            RawFinding("CHEAT-ROOTEXP-012", "/data/app/rootmyvivo/base.apk", "RootMyVivo"),
+            RawFinding("VULN-ROOTEXP-002", "/data/app/rootmyvivo/base.apk", "RootMyVivo"),
         ).withoutRootForRootExploit()
-        assertEquals(listOf("CHEAT-ROOTEXP-012"), findings.map { it.ruleId })
+        assertEquals(listOf("VULN-ROOTEXP-002"), findings.map { it.ruleId })
     }
 
     @Test
@@ -115,19 +115,19 @@ class ContentRulesTest {
         val commentOnly = "#!/system/bin/sh\n# CVE-2022-0847\nunshare -Ur\n"
         assertTrue(
             ContentRules.scanHighSignal(commentOnly, "/sdcard/Download/a.sh", includeAce = false)
-                .none { it.ruleId == "CHEAT-ROOTEXP-012" },
+                .none { it.ruleId == "VULN-ROOTEXP-002" },
         )
 
         val dirtyPipe = "#!/system/bin/sh\nCVE-2022-0847\nchmod 4755 /data/local/tmp/su\n"
         assertTrue(
             ContentRules.scanHighSignal(dirtyPipe, "/sdcard/Download/a.sh", includeAce = false)
-                .any { it.ruleId == "CHEAT-ROOTEXP-012" },
+                .any { it.ruleId == "VULN-ROOTEXP-002" },
         )
 
         val towelRoot = "#!/system/bin/sh\n./towelroot\n"
         assertTrue(
             ContentRules.scanHighSignal(towelRoot, "/sdcard/Download/root.sh", includeAce = false)
-                .any { it.ruleId == "CHEAT-ROOTEXP-012" },
+                .any { it.ruleId == "VULN-ROOTEXP-002" },
         )
 
         val aceTamper = "killall tersafe\n"
@@ -137,8 +137,8 @@ class ContentRulesTest {
 
     @Test
     fun exploitToolFileNamesAreClassifiedAsTempRoot() {
-        assertTrue(ContentRules.scanPath("/sdcard/Download/towelroot.bin").any { it.ruleId == "CHEAT-ROOTEXP-012" })
-        assertTrue(ContentRules.scanPath("dirtypipe.sh", packageEntry = true).any { it.ruleId == "CHEAT-ROOTEXP-012" })
+        assertTrue(ContentRules.scanPath("/sdcard/Download/towelroot.bin").any { it.ruleId == "VULN-ROOTEXP-002" })
+        assertTrue(ContentRules.scanPath("dirtypipe.sh", packageEntry = true).any { it.ruleId == "VULN-ROOTEXP-002" })
     }
 
     @Test
@@ -173,9 +173,46 @@ class ContentRulesTest {
         assertTrue(RuleCatalog.all.all { it.title.isNotBlank() && it.description.isNotBlank() })
         assertFalse(RuleCatalog.all.any { it.id.startsWith("ACE-") && it.title.contains("LSP", ignoreCase = true) })
         assertFalse(RuleCatalog.all.any { it.category == com.yg.roottrace.model.ScanCategory.ACE && it.title.contains("Root", ignoreCase = true) })
-        assertTrue(
+        assertEquals(
+            setOf("VULN-CVE-001", "VULN-ROOTEXP-002"),
             RuleCatalog.all.filter { it.category == com.yg.roottrace.model.ScanCategory.CHEAT }
-                .all { it.id == "CHEAT-ROOTEXP-012" },
+                .map { it.id }.toSet(),
+        )
+    }
+
+
+    @Test
+    fun cveIdsAreCapturedWithOfficialId() {
+        val findings = ContentRules.scanText(
+            "# exploit for cve-2026-43499 and CVE-2022-0847\nCVE-2026-43499 repeat",
+            "/sdcard/Download/poc.sh",
+        ).filter { it.ruleId == "VULN-CVE-001" }
+        assertEquals(
+            listOf("CVE-2026-43499", "CVE-2022-0847"),
+            findings.mapNotNull { it.cveId },
+        )
+        assertTrue(findings.all { it.evidence.contains("CVE") })
+
+        val blob = ContentRules.scanCveBlob(
+            "bad chars \u0001\u0002 CVE-2026-43499\u0003 rtmutex context",
+            "/data/app/base.apk!/classes.dex",
+        )
+        val first = blob.single()
+        assertEquals("VULN-CVE-001", first.ruleId)
+        assertEquals("CVE-2026-43499", first.cveId)
+    }
+
+    @Test
+    fun cveSnippetsKeepCveIdThroughAggregation() {
+        val raw = ContentRules.scanCveBlob(
+            "CVE-2026-43499 CVE-2026-43284",
+            "/data/app/base.apk!/libextract.so",
+        )
+        val merged = Aggregation.merge(raw).single()
+        assertEquals(2, merged.snippets.size)
+        assertEquals(
+            setOf("CVE-2026-43499", "CVE-2026-43284"),
+            merged.snippets.mapNotNull { it.cveId }.toSet(),
         )
     }
 

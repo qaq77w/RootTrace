@@ -22,6 +22,7 @@ class ApkInspector {
         apk: File?,
         packageInfo: PackageInfo?,
         sourceLabel: String,
+        cveDeepScan: Boolean = false,
     ): List<RawFinding> {
         val findings = mutableListOf<RawFinding>()
         fun add(rule: String, evidence: String, path: String? = null) {
@@ -38,10 +39,10 @@ class ApkInspector {
             add("LSP-MANAGER-007", "LSPosed 管理器 ($packageName)")
         }
         knownExploitRootPackages[lowerPackage]?.let { name ->
-            add("CHEAT-ROOTEXP-012", "漏洞提权 / 临时 Root 工具: $name ($packageName)")
+            add("VULN-ROOTEXP-002", "漏洞提权 / 临时 Root 工具: $name ($packageName)")
         }
         exploitRootLabelKeywords.firstOrNull { label.contains(it, ignoreCase = true) }?.let { keyword ->
-            add("CHEAT-ROOTEXP-012", "应用名称包含漏洞提权 / 临时 Root 关键词: $keyword")
+            add("VULN-ROOTEXP-002", "应用名称包含漏洞提权 / 临时 Root 关键词: $keyword")
         }
 
         if (packageInfo != null) {
@@ -72,9 +73,12 @@ class ApkInspector {
         }
 
         if (apk == null || !apk.isFile) return findings
+        val deepCve = cveDeepScan || findings.any { it.ruleId == "VULN-ROOTEXP-002" }
         val apkPath = apk.absolutePath
         try {
             ZipFile(apk).use { zip ->
+                var cveTextBudget = 256 * 1024
+                var cveBinaryBudget = 24 * 1024 * 1024
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
@@ -96,6 +100,47 @@ class ApkInspector {
                             addAll(
                                 findings,
                                 ContentRules.scanHighSignal(script, "$apkPath!/$name", inPackage = true, includeAce = true),
+                                apkPath,
+                                name,
+                            )
+                            addAll(
+                                findings,
+                                ContentRules.scanCveReferences(script, "$apkPath!/$name", inPackage = true),
+                                apkPath,
+                                name,
+                            )
+                        }
+                    }
+
+                    // Public CVE IDs are collected from small text assets for
+                    // every APK, and from DEX/native/resources for identified
+                    // exploit tools or explicitly selected APK files.
+                    if (!lower.endsWith(".sh") && !lower.endsWith(".rc") &&
+                        cveTextBudget > 0 && entry.size in 1..(64 * 1024) &&
+                        isCveTextEntry(lower)
+                    ) {
+                        val text = readEntry(zip, name, minOf(entry.size.toLong(), cveTextBudget.toLong()).toInt())
+                        if (text != null) {
+                            cveTextBudget -= text.toByteArray(Charsets.UTF_8).size
+                            addAll(
+                                findings,
+                                ContentRules.scanCveReferences(text, "$apkPath!/$name", inPackage = true),
+                                apkPath,
+                                name,
+                            )
+                        }
+                    }
+                    if (deepCve && cveBinaryBudget > 0 && entry.size in 1..(12 * 1024 * 1024) &&
+                        isCveBinaryEntry(lower)
+                    ) {
+                        val allowed = minOf(entry.size.toLong(), cveBinaryBudget.toLong()).toInt()
+                        val bytes = readEntryBytes(zip, name, allowed)
+                        if (bytes != null) {
+                            cveBinaryBudget -= bytes.size
+                            val blob = String(bytes, Charsets.ISO_8859_1)
+                            addAll(
+                                findings,
+                                ContentRules.scanCveBlob(blob, "$apkPath!/$name", inPackage = true),
                                 apkPath,
                                 name,
                             )
@@ -176,6 +221,15 @@ class ApkInspector {
             )
         }
     }
+
+    private fun isCveTextEntry(lowerName: String): Boolean {
+        val ext = lowerName.substringAfterLast('.', "")
+        return ext in setOf("txt", "json", "js", "prop", "conf", "cfg", "list", "py", "lua", "xml", "html", "md")
+    }
+
+    private fun isCveBinaryEntry(lowerName: String): Boolean =
+        lowerName.endsWith(".dex") || lowerName == "resources.arsc" ||
+            (lowerName.startsWith("lib/") && lowerName.endsWith(".so"))
 
     private fun readEntry(zip: ZipFile, name: String, maxBytes: Int): String? =
         try {

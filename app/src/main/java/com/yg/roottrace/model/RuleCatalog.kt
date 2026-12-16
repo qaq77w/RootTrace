@@ -52,8 +52,9 @@ object RuleCatalog {
         RuleDefinition("LSP-SCOPE-006", LSP, LOW, "模块声明作用域", "模块声明了作用域包名列表。"),
         RuleDefinition("LSP-MANAGER-007", LSP, MEDIUM, "LSPosed 管理器", "安装包命中 LSPosed 管理器。"),
 
-        // Vulnerability-based temporary-root / privilege-escalation tools
-        RuleDefinition("CHEAT-ROOTEXP-012", CHEAT, HIGH, "漏洞提权 / 临时 Root 工具或脚本", "发现 KingRoot、TowelRoot、Dirty Pipe 等利用系统漏洞获取临时 Root 的应用、脚本或特征。"),
+        // Public CVE references and vulnerability-based temporary-root tools
+        RuleDefinition("VULN-CVE-001", CHEAT, HIGH, "CVE 高危漏洞", "应用、文件或脚本内容包含公开 CVE 编号；应用联网读取 CVE 官方公开记录，并在命中下方显示完整漏洞名称。"),
+        RuleDefinition("VULN-ROOTEXP-002", CHEAT, HIGH, "漏洞利用 / 临时 Root 工具或脚本", "发现 KingRoot、TowelRoot、Dirty Pipe 等利用系统漏洞获取临时 Root 的应用、脚本或特征。"),
 
         // Package checks
         RuleDefinition("PKG-LSP-001", PACKAGE, HIGH, "安装包包含 LSP 模块", "APK 内含 META-INF/xposed 模块文件。"),

@@ -335,6 +335,7 @@ class Scanner(private val context: Context) {
                     apk = file,
                     packageInfo = info,
                     sourceLabel = "APK: $name",
+                    cveDeepScan = true,
                 ).let { raw ->
                     if (alreadyInstalled) raw.filterNot {
                         RuleCatalog.byId[it.ruleId]?.category == ScanCategory.PACKAGE

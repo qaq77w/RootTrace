@@ -97,6 +97,7 @@ class StorageScanner(private val context: Context) {
                     apk = file,
                     packageInfo = info,
                     sourceLabel = "APK 文件: $name",
+                    cveDeepScan = true,
                 ).withoutRootForRootExploit()
             }.getOrElse {
                 unreadableApks++

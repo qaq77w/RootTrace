@@ -91,7 +91,7 @@ fun SettingsScreen(controller: DetectorController, onScanStorageApks: () -> Unit
         item {
             OptionCard(
                 title = "包含系统应用",
-                description = "系统预装应用也参与 Root 管理器、LSP 模块和提权工具检测。",
+                description = "系统预装应用也参与 Root 管理器、LSP 模块和漏洞检测。",
                 checked = options.includeSystemApps,
                 enabled = !lockedByScan,
                 onChange = { checked -> controller.updateOptions { it.copy(includeSystemApps = checked) } },

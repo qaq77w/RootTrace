@@ -90,7 +90,7 @@ fun HomeScreen(controller: DetectorController, onPickApk: () -> Unit, onScanStor
                     CategoryTile(
                         category = ScanCategory.CHEAT,
                         count = report?.count(ScanCategory.CHEAT),
-                        hint = "漏洞临时 Root / 提权脚本",
+                        hint = "CVE 漏洞 / 利用漏洞工具",
                         modifier = Modifier.weight(1f),
                         onClick = { openCategory(controller, state, ScanCategory.CHEAT) },
                     )
@@ -165,7 +165,7 @@ fun HomeScreen(controller: DetectorController, onPickApk: () -> Unit, onScanStor
             InfoCard(background = colors.surface.copy(alpha = 0.72f)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text = "扫描说明", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    ExplainRow("按检测域归类", "ACE 只显示 ACE/Hook 检测内容；KSU、FinaSU 等 Root 管理器归 Root 环境，漏洞提权工具单独成类。")
+                    ExplainRow("按检测域归类", "ACE 只显示 ACE/Hook 检测内容；KSU、FinaSU 等 Root 管理器归 Root 环境，CVE 与漏洞利用工具归“漏洞检测”。")
                     ExplainRow("安装包单独统计", "普通已安装应用与手机存储里的 APK 文件分开；APK 文件可单独归类并删除。")
                     ExplainRow("模块本体聚合", "同一模块里的脚本命中统一归到模块本体，同时显示命中的规则编号。")
                     ExplainRow("扫描只在本机运行", "扫描结果不上传；联网只用于在“关于”中检查更新和下载仓库 APK。Root 扫描经过 su，存储 APK 扫描使用“所有文件访问”，ADB 模式使用 Shizuku。")
@@ -379,7 +379,7 @@ private fun HeroCard(state: DetectorState, onScan: () -> Unit, onRootClick: () -
             Text(
                 text = when {
                     state.scanning -> state.stage.ifEmpty { "正在扫描…" }
-                    report == null -> "ACE 检测 · Root 环境 · 漏洞提权 · LSP 模块 · 安装包"
+                    report == null -> "ACE 检测 · Root 环境 · 漏洞检测 · LSP 模块 · 安装包"
                     else -> "${report.generatedLabel()} · ${report.targets.size} 个项目 · 应用 ${report.scannedPackages} · 风险 APK ${report.count(ScanCategory.PACKAGE)}"
                 },
                 color = Color.White.copy(alpha = 0.82f),

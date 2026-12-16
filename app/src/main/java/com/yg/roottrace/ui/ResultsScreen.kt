@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.yg.roottrace.engine.CveInfo
 import com.yg.roottrace.engine.DetectorController
 import com.yg.roottrace.model.HitSnippet
 import com.yg.roottrace.model.RuleCatalog
@@ -220,7 +221,12 @@ fun CategoryScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(groups, key = { it.id }) { group ->
-                    TargetCard(group = group, onClick = { onOpenTarget(group) })
+                    TargetCard(
+                        group = group,
+                        cveInfos = state.cveInfos,
+                        cveLookupActive = state.cveLookupActive,
+                        onClick = { onOpenTarget(group) },
+                    )
                 }
             }
         }
@@ -255,7 +261,7 @@ private fun CategorySummary(
         Text(
             text = when (category) {
                 ScanCategory.PACKAGE -> "只统计未安装 APK · 已扫存储 APK ${report.scannedApkFiles} 个"
-                ScanCategory.ROOT -> "Root 管理器与 Root 脚本 · 提权软件不在此列"
+                ScanCategory.ROOT -> "Root 管理器与 Root 脚本 · 漏洞检测不在此列"
                 else -> "${report.generatedLabel()} · 应用 ${report.scannedPackages} · 用时 ${"%.1f".format(report.durationMs / 1000.0)} 秒"
             },
             color = colors.textSecondary,
@@ -395,7 +401,13 @@ private fun FilterChip(
 }
 
 @Composable
-fun TargetCard(group: TargetGroup, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TargetCard(
+    group: TargetGroup,
+    cveInfos: Map<String, CveInfo> = emptyMap(),
+    cveLookupActive: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = traceColors()
     Column(
         modifier = modifier
@@ -477,6 +489,49 @@ fun TargetCard(group: TargetGroup, onClick: () -> Unit, modifier: Modifier = Mod
                 modifier = Modifier.weight(1f),
             )
         }
+        val cveSnippets = group.hits
+            .filter { it.rule.id == "VULN-CVE-001" }
+            .flatMap { it.snippets }
+            .filter { it.cveId != null }
+        val firstCve = cveSnippets.firstOrNull()
+        if (firstCve?.cveId != null) {
+            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier = Modifier
+                    .padding(start = 58.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.dangerSoft)
+                    .padding(horizontal = 9.dp, vertical = 7.dp),
+            ) {
+                val info = cveInfos[firstCve.cveId]
+                val name = info?.displayName ?: if (cveLookupActive) {
+                    "正在联网读取 CVE 官方名称…"
+                } else {
+                    "CVE 官方名称尚未获取（联网后重试）"
+                }
+                Text(
+                    text = "CVE 漏洞 · ${firstCve.cveId}",
+                    color = colors.danger,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = name + if (cveSnippets.mapNotNull { it.cveId }.distinct().size > 1) {
+                        "（共 ${cveSnippets.mapNotNull { it.cveId }.distinct().size} 个 CVE）"
+                    } else {
+                        ""
+                    },
+                    color = colors.text,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -538,6 +593,8 @@ private fun ScanningPane(stage: String, progress: Float) {
 @Composable
 fun TargetDetailDialog(
     group: TargetGroup,
+    cveInfos: Map<String, CveInfo> = emptyMap(),
+    cveLookupActive: Boolean = false,
     onDismiss: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -620,7 +677,12 @@ fun TargetDetailDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(group.hits, key = { it.rule.id }) { match ->
-                        RuleCard(match = match, group = group)
+                        RuleCard(
+                            match = match,
+                            group = group,
+                            cveInfos = cveInfos,
+                            cveLookupActive = cveLookupActive,
+                        )
                     }
                 }
                 if (group.removal != null) {
@@ -672,7 +734,12 @@ fun TargetDetailDialog(
 }
 
 @Composable
-private fun RuleCard(match: RuleMatch, group: TargetGroup) {
+private fun RuleCard(
+    match: RuleMatch,
+    group: TargetGroup,
+    cveInfos: Map<String, CveInfo>,
+    cveLookupActive: Boolean,
+) {
     val colors = traceColors()
     var expanded by remember(match.rule.id) { mutableStateOf(false) }
     val fg = categoryColor(match.rule.category, colors)
@@ -717,7 +784,12 @@ private fun RuleCard(match: RuleMatch, group: TargetGroup) {
         Spacer(Modifier.height(9.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             visible.forEachIndexed { index, snippet ->
-                SnippetBox(snippet = snippet, showPath = true)
+                SnippetBox(
+                    snippet = snippet,
+                    showPath = true,
+                    cveInfos = cveInfos,
+                    cveLookupActive = cveLookupActive,
+                )
                 if (!expanded && index == visible.lastIndex && match.snippets.size > visible.size) {
                     Text(
                         text = "还有 ${match.snippets.size - visible.size} 处命中",
@@ -745,7 +817,12 @@ private fun RuleCard(match: RuleMatch, group: TargetGroup) {
 }
 
 @Composable
-private fun SnippetBox(snippet: HitSnippet, showPath: Boolean) {
+private fun SnippetBox(
+    snippet: HitSnippet,
+    showPath: Boolean,
+    cveInfos: Map<String, CveInfo>,
+    cveLookupActive: Boolean,
+) {
     val colors = traceColors()
     Column(
         modifier = Modifier
@@ -776,6 +853,41 @@ private fun SnippetBox(snippet: HitSnippet, showPath: Boolean) {
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
         )
+        snippet.cveId?.let { cveId ->
+            val info = cveInfos[cveId]
+            Spacer(Modifier.height(7.dp))
+            DividerLine()
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "CVE 官方漏洞名称",
+                color = colors.danger,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = info?.displayName ?: if (cveLookupActive) {
+                    "正在联网读取 CVE 官方记录…"
+                } else {
+                    "未能从 CVE 官方记录获取名称，联网后可重新扫描"
+                },
+                color = colors.text,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            if (info != null && info.title.isNotBlank() && info.description.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "官方描述：${info.description}",
+                    color = colors.textSecondary,
+                    fontSize = 10.5.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

@@ -15,6 +15,9 @@ import com.yg.roottrace.model.TargetGroup
 import rikka.shizuku.Shizuku
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -46,6 +49,8 @@ data class DetectorState(
     val adbStatus: AdbStatus = AdbStatus.NOT_INSTALLED,
     val storageAccess: Boolean = false,
     val update: UpdateUiState = UpdateUiState(),
+    val cveInfos: Map<String, CveInfo> = emptyMap(),
+    val cveLookupActive: Boolean = false,
     val message: UiMessage? = null,
 )
 
@@ -55,6 +60,7 @@ class DetectorController(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var scanJob: Job? = null
     private var importJob: Job? = null
+    private var cveJob: Job? = null
     private val binderReceived = Shizuku.OnBinderReceivedListener {
         scope.launch { refreshAdbStatus() }
     }
@@ -224,6 +230,7 @@ class DetectorController(context: Context) {
                     stage = "",
                     progress = 1f,
                 )
+                resolveCveDetails(report)
                 val hits = report.targets.sumOf { it.matchedRules }
                 postMessage("扫描完成：${report.targets.size} 个项目，命中 $hits 条规则")
             } catch (error: Throwable) {
@@ -277,6 +284,7 @@ class DetectorController(context: Context) {
                     tab = if (openPackage) 0 else state.tab,
                     categoryFilter = if (openPackage) ScanCategory.PACKAGE else state.categoryFilter,
                 )
+                resolveCveDetails(merged)
                 val hitGroups = result.groups.size
                 val message = if (hitGroups > 0) "APK 扫描完成：新增 $hitGroups 个项目" else "APK 扫描完成"
                 postMessage(message, isError = result.groups.isEmpty() && result.notices.any { it.isWarning })
@@ -354,6 +362,43 @@ class DetectorController(context: Context) {
             postMessage("已开始下载 v${info.versionName}，完成后在通知栏安装")
         }.onFailure { error ->
             postMessage("下载启动失败：${error.message?.take(90).orEmpty()}", isError = true)
+        }
+    }
+
+    private fun resolveCveDetails(report: ScanReport?) {
+        val ids = report?.targets
+            ?.flatMap { group -> group.hits.flatMap { it.snippets } }
+            ?.mapNotNull { it.cveId }
+            ?.distinct()
+            ?.take(32)
+            .orEmpty()
+        if (ids.isEmpty()) {
+            state = state.copy(cveLookupActive = false)
+            return
+        }
+        cveJob?.cancel()
+        state = state.copy(cveLookupActive = true)
+        cveJob = scope.launch {
+            try {
+                ids.chunked(4).forEach { batch ->
+                    val results = coroutineScope {
+                        batch
+                            .filterNot { state.cveInfos.containsKey(it) }
+                            .map { id ->
+                                async(Dispatchers.IO) {
+                                    id to CveService.fetchInfo(appContext, id)
+                                }
+                            }
+                            .awaitAll()
+                    }
+                    val found = results.mapNotNull { (id, info) -> info?.let { id to it } }.toMap()
+                    if (found.isNotEmpty()) {
+                        state = state.copy(cveInfos = state.cveInfos + found)
+                    }
+                }
+            } finally {
+                state = state.copy(cveLookupActive = false)
+            }
         }
     }
 

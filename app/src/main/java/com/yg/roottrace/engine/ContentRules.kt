@@ -95,12 +95,87 @@ object ContentRules {
         PathRule(Regex("""^lib(lspd|lsposed|xposed).*\.so$""", ignoreCase), listOf("LSP-NATIVE-004"), listOf("PKG-HOOK-003")),
         PathRule(Regex("""(^|/)data/adb/lspd(/|$)""", ignoreCase), listOf("LSP-CONFIG-005"), basenameOnly = false),
         PathRule(Regex("""^(frida-server.*|frida-agent.*|libfrida-(gadget|agent).*\.so|frida-gadget.*)$""", ignoreCase), listOf("ACE-FRIDA-003"), listOf("PKG-FRIDA-002")),
-        PathRule(Regex("""^(towelroot.*|kingroot.*|kingoroot.*|dirtycow.*|dirtypipe.*|dirty[_-]?pipe.*)$""", ignoreCase), listOf("CHEAT-ROOTEXP-012")),
+        PathRule(Regex("""^(towelroot.*|kingroot.*|kingoroot.*|dirtycow.*|dirtypipe.*|dirty[_-]?pipe.*)$""", ignoreCase), listOf("VULN-ROOTEXP-002")),
         PathRule(Regex("""^libsubstrate.*\.so$""", ignoreCase), listOf("ACE-SUBSTRATE-021")),
         PathRule(Regex("""(^|/)data/data/(de\.robv\.android\.xposed\.installer|io\.va\.exposed|com\.saurik\.substrate)(/|$)""", ignoreCase), listOf("ACE-HOOKPKG-020"), basenameOnly = false),
         PathRule(Regex("""(^|/)(META-INF/xposed/.*)$""", ignoreCase), listOf("LSP-META-001"), listOf("PKG-LSP-001"), basenameOnly = false),
         PathRule(Regex("""(^|/)(assets/xposed_init)$""", ignoreCase), listOf("LSP-INIT-002"), listOf("PKG-LSP-001"), basenameOnly = false),
     )
+
+    private val cveIdPattern = Regex("""\bCVE-\d{4}-\d{4,}\b""", ignoreCase)
+
+    /** Extract distinct, normalized CVE IDs from arbitrary text. */
+    fun extractCveIds(text: String, max: Int = 32): List<String> {
+        if (!text.contains("CVE-", ignoreCase = true)) return emptyList()
+        return cveIdPattern.findAll(text)
+            .map { it.value.uppercase() }
+            .distinct()
+            .take(max)
+            .toList()
+    }
+
+    /**
+     * One finding per distinct CVE ID in a text file. The matching line is kept
+     * as evidence; full official names are resolved later through CveService.
+     */
+    fun scanCveReferences(
+        text: String,
+        path: String,
+        inPackage: Boolean = false,
+        max: Int = 16,
+    ): List<RawFinding> {
+        if (!text.contains("CVE-", ignoreCase = true)) return emptyList()
+        val findings = mutableListOf<RawFinding>()
+        val seen = HashSet<String>()
+        text.lineSequence().forEachIndexed { index, rawLine ->
+            cveIdPattern.findAll(rawLine).forEach { match ->
+                if (findings.size >= max) return findings
+                val id = match.value.uppercase()
+                if (seen.add(id)) {
+                    findings += RawFinding(
+                        ruleId = "VULN-CVE-001",
+                        path = path,
+                        evidence = "CVE 引用: $id · ${rawLine.trim().take(180)}",
+                        line = index + 1,
+                        cveId = id,
+                    )
+                }
+            }
+        }
+        return findings
+    }
+
+    /** Binary/DEX variant: no meaningful line numbers, evidence around match. */
+    fun scanCveBlob(
+        text: String,
+        path: String,
+        inPackage: Boolean = false,
+        max: Int = 24,
+    ): List<RawFinding> {
+        if (!text.contains("CVE-", ignoreCase = true)) return emptyList()
+        val findings = mutableListOf<RawFinding>()
+        val seen = HashSet<String>()
+        cveIdPattern.findAll(text).forEach { match ->
+            if (findings.size >= max) return findings
+            val id = match.value.uppercase()
+            if (seen.add(id)) {
+                val from = (match.range.first - 28).coerceAtLeast(0)
+                val to = (match.range.last + 44).coerceAtMost(text.length)
+                val evidence = text.substring(from, to)
+                    .map { ch -> if (ch.code in 32..126) ch else ' ' }
+                    .joinToString("")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                findings += RawFinding(
+                    ruleId = "VULN-CVE-001",
+                    path = path,
+                    evidence = "CVE 引用 $id: $evidence",
+                    cveId = id,
+                )
+            }
+        }
+        return findings
+    }
 
     fun scanText(
         text: String,
@@ -122,6 +197,7 @@ object ContentRules {
                 }
             }
         }
+        findings += scanCveReferences(text, path, inPackage)
         return findings
     }
 
@@ -215,7 +291,7 @@ object ContentRules {
         }
         val exploitLine = toolLine ?: cveLine
         if (exploitLine != null) {
-            findings += RawFinding("CHEAT-ROOTEXP-012", path, exploitLine.take(240))
+            findings += RawFinding("VULN-ROOTEXP-002", path, exploitLine.take(240))
         }
         if (includeAce) {
             aceTamperRegex.find(code)?.let { match ->

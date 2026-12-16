@@ -1,5 +1,6 @@
 package com.yg.roottrace.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yg.roottrace.R
 import com.yg.roottrace.model.ScanCategory
 import com.yg.roottrace.model.Severity
 import com.yg.roottrace.model.TargetGroup
@@ -327,12 +330,21 @@ fun CategoryBadge(
             .background(categorySoftColor(category, colors)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = categoryIcon(category),
-            contentDescription = category.label,
-            tint = if (dimmed) categoryColor(category, colors).copy(alpha = 0.5f) else categoryColor(category, colors),
-            modifier = Modifier.size(size * 0.5f),
-        )
+        if (category == ScanCategory.CHEAT) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_category_vuln),
+                contentDescription = category.label,
+                modifier = Modifier.size(size * 0.78f),
+                alpha = if (dimmed) 0.55f else 1f,
+            )
+        } else {
+            Icon(
+                imageVector = categoryIcon(category),
+                contentDescription = category.label,
+                tint = if (dimmed) categoryColor(category, colors).copy(alpha = 0.5f) else categoryColor(category, colors),
+                modifier = Modifier.size(size * 0.5f),
+            )
+        }
     }
 }
 

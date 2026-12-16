@@ -107,7 +107,7 @@ fun AboutScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "RootTrace 是一个本地安卓环境与安装包检测工具，用于查看设备上的 ACE/Hook 环境、Root 管理器、漏洞提权软件、LSP 模块和文件管理器中的未安装 APK。",
+                        text = "RootTrace 是一个本地安卓环境与安装包检测工具，用于查看设备上的 ACE/Hook 环境、Root 管理器、CVE 高危漏洞、LSP 模块和文件管理器中的未安装 APK。",
                         color = colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
@@ -122,7 +122,7 @@ fun AboutScreen(
                     Text(text = "应用用来做什么", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     AboutBullet("ACE 检测", "读取本应用 maps、Hook 包路径、Substrate 库以及模拟器 QEMU/内核特征。")
                     AboutBullet("Root 环境", "识别 FinaSU、KernelSU、Magisk、APatch 等 Root 管理器，以及 Root 模块和 Root 脚本。")
-                    AboutBullet("提权软件", "专门显示利用系统漏洞获取临时 Root 的应用和脚本，例如 RootMyVivo、YcIQRoot、月虹提权、DirtyFrag、GhostLock 等。")
+                    AboutBullet("漏洞检测", "扫描 App、APK、文件或脚本中的 CVE 编号，联网读取 CVE 官方公开记录并显示完整漏洞名称；同时显示利用漏洞获取临时 Root 的工具，例如 RootMyVivo、YcIQRoot、月虹提权、DirtyFrag、GhostLock 等。")
                     AboutBullet("LSP 模块", "解析 Xposed / LSPosed 模块元数据、Hook 入口和作用域。")
                     AboutBullet("安装包", "只列出文件管理器中尚未安装的 APK 文件；已安装应用不会混入安装包分类。")
                     AboutBullet("本地 ADB", "可通过 Shizuku / Stellar 提供的本地 ADB Shell 权限检测进程、系统属性和 /data/local/tmp 脚本。")
@@ -135,7 +135,7 @@ fun AboutScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text = "检测内容", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "ACE 规则来自项目样本 APK 内实际可见的检测逻辑；其余分类按 Root 管理器、漏洞提权、LSP 模块和安装包分开。所有结果都给出规则编号、目标路径和证据片段。",
+                        text = "ACE 规则来自项目样本 APK 内实际可见的检测逻辑；其余分类按 Root 管理器、CVE 漏洞检测、LSP 模块和安装包分开。所有结果都给出规则编号、目标路径和证据片段；CVE 命中会联网读取 cve.org / CVE Services 官方记录。",
                         color = colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
