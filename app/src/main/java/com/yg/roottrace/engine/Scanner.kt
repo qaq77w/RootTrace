@@ -277,7 +277,7 @@ class Scanner(private val context: Context) {
                             kind = RemovalKind.UNINSTALL_APP,
                             label = "卸载",
                             packageName = info.packageName,
-                            note = "卸载当前用户下的应用",
+                            note = "打开系统卸载界面，卸载当前用户下的应用",
                         ),
                         packageName = info.packageName,
                         path = apk?.absolutePath,

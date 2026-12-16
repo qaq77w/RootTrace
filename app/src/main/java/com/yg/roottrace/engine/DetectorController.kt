@@ -404,6 +404,17 @@ class DetectorController(context: Context) {
 
     suspend fun removeGroup(group: TargetGroup): RemovalOutcome {
         val outcome = RemovalExecutor(appContext).perform(group, state.rootAvailable)
+        applyRemovalOutcome(group, outcome)
+        return outcome
+    }
+
+    suspend fun removeGroupWithDocumentTree(group: TargetGroup, treeUri: Uri): RemovalOutcome {
+        val outcome = RemovalExecutor(appContext).deleteStorageWithDocumentTree(group, treeUri)
+        applyRemovalOutcome(group, outcome)
+        return outcome
+    }
+
+    private fun applyRemovalOutcome(group: TargetGroup, outcome: RemovalOutcome) {
         when (outcome) {
             is RemovalOutcome.Finished -> {
                 val current = state.report
@@ -415,9 +426,9 @@ class DetectorController(context: Context) {
                 postMessage(outcome.message)
             }
             is RemovalOutcome.Failed -> postMessage(outcome.message, isError = true)
-            is RemovalOutcome.LaunchSystemUninstall -> Unit
+            is RemovalOutcome.LaunchSystemUninstall,
+            is RemovalOutcome.RequestStorageAccess -> Unit
         }
-        return outcome
     }
 
     private fun sortGroups(groups: List<TargetGroup>): List<TargetGroup> =

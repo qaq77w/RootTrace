@@ -27,4 +27,19 @@ class PackageClassificationTest {
             assertFalse("$pkg must not be classified as a Root manager", ApkInspector.knownRootPackages.containsKey(pkg))
         }
     }
+
+    @Test
+    fun rootLauncherNameAloneIsNotAVulnerabilityFinding() {
+        val findings = ApkInspector().inspect(
+            packageName = "com.lmhcodes.nrfr.root",
+            label = "Nrfr Root",
+            apk = null,
+            packageInfo = null,
+            sourceLabel = "test",
+        )
+        assertFalse(
+            "A package name/label alone must not produce VULN-ROOTEXP-002",
+            findings.any { it.ruleId == "VULN-ROOTEXP-002" },
+        )
+    }
 }

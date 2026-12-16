@@ -48,6 +48,16 @@ class StorageScanner(private val context: Context) {
         val scriptFiles = mutableListOf<File>()
         enumerate(root, apkFiles, scriptFiles)
 
+        // Browser downloads keep in-progress/trashed copies as hidden .pending-*
+        // or .trashed-* files. They are not user-visible installer files and an
+        // already-installed app can still have such a temporary copy around.
+        val temporaryFiles = (apkFiles + scriptFiles).filter { isTemporaryDownload(it.name) }
+        if (temporaryFiles.isNotEmpty()) {
+            apkFiles.removeAll { isTemporaryDownload(it.name) }
+            scriptFiles.removeAll { isTemporaryDownload(it.name) }
+            notices += ScanNotice("已跳过 ${temporaryFiles.size} 个下载中或回收站临时文件，不作为安装包显示。")
+        }
+
         val apksToScan = apkFiles.sortedByDescending { it.lastModified() }.take(MAX_APK_FILES)
         if (apkFiles.size > apksToScan.size) {
             notices += ScanNotice("存储中发现 ${apkFiles.size} 个 APK，本次扫描最近修改的 ${apksToScan.size} 个。")
@@ -123,7 +133,7 @@ class StorageScanner(private val context: Context) {
                         label = "删除 APK",
                         paths = listOf(file.absolutePath),
                         packageName = packageName,
-                        note = "从手机存储中删除这个 APK 文件，不会卸载已安装应用",
+                        note = "删除这个 APK 文件（无 Root 时使用系统文件夹授权），不会卸载已安装应用",
                     ),
                     packageName = packageName,
                     path = file.absolutePath,
@@ -158,7 +168,7 @@ class StorageScanner(private val context: Context) {
                         kind = RemovalKind.DELETE_FILE,
                         label = "删除脚本",
                         paths = listOf(file.absolutePath),
-                        note = "从手机存储中删除这个脚本文件",
+                        note = "删除这个脚本文件（无 Root 时使用系统文件夹授权）",
                     ),
                     path = file.absolutePath,
                 )
@@ -176,6 +186,12 @@ class StorageScanner(private val context: Context) {
             notices += ScanNotice("存储扫描完成：检查 ${scannedApks} 个 APK、${scannedScripts} 个脚本，发现 ${groups.size} 个风险文件。")
         }
         return StorageScanResult(groups, scannedApks, scannedScripts, notices)
+    }
+
+    private fun isTemporaryDownload(name: String): Boolean {
+        val lower = name.lowercase(Locale.ROOT)
+        return lower.startsWith(".pending-") || lower.startsWith(".trashed-") ||
+            lower.startsWith(".tmp") || lower.endsWith(".tmp") || lower.endsWith(".partial")
     }
 
     private fun enumerate(root: File, apks: MutableList<File>, scripts: MutableList<File>) {

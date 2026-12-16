@@ -68,12 +68,29 @@ fun DetectorApp() {
         var confirmGroup by remember { mutableStateOf<TargetGroup?>(null) }
         var rulesOpen by remember { mutableStateOf(false) }
         var aboutOpen by remember { mutableStateOf(false) }
+        var pendingTreeGroup by remember { mutableStateOf<TargetGroup?>(null) }
 
         val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (uris.isNotEmpty()) controller.importApks(uris)
         }
         val uninstallLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == Activity.RESULT_OK) controller.startScan()
+        }
+        val documentTreeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            val group = pendingTreeGroup
+            pendingTreeGroup = null
+            if (group == null) return@rememberLauncherForActivityResult
+            if (uri == null) {
+                Toast.makeText(context, "未选择文件夹，未删除任何文件", Toast.LENGTH_SHORT).show()
+                return@rememberLauncherForActivityResult
+            }
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            scope.launch { controller.removeGroupWithDocumentTree(group, uri) }
         }
         val storageSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             controller.onStorageAccessReturned(autoStart = true)
@@ -183,13 +200,24 @@ fun DetectorApp() {
                 onConfirm = {
                     confirmGroup = null
                     scope.launch {
-                        val outcome = controller.removeGroup(group)
-                        if (outcome is RemovalOutcome.LaunchSystemUninstall) {
-                            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:${outcome.packageName}")).apply {
-                                putExtra(Intent.EXTRA_RETURN_RESULT, true)
+                        when (val outcome = controller.removeGroup(group)) {
+                            is RemovalOutcome.LaunchSystemUninstall -> {
+                                val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${outcome.packageName}")).apply {
+                                    putExtra(Intent.EXTRA_RETURN_RESULT, true)
+                                }
+                                runCatching { uninstallLauncher.launch(intent) }
+                                    .onFailure { Toast.makeText(context, "未能打开系统卸载界面", Toast.LENGTH_SHORT).show() }
                             }
-                            runCatching { uninstallLauncher.launch(intent) }
-                                .onFailure { Toast.makeText(context, "未能打开系统卸载界面", Toast.LENGTH_SHORT).show() }
+                            is RemovalOutcome.RequestStorageAccess -> {
+                                pendingTreeGroup = group
+                                Toast.makeText(context, "请选择包含该文件的文件夹（例如 Download）", Toast.LENGTH_LONG).show()
+                                runCatching { documentTreeLauncher.launch(null) }
+                                    .onFailure {
+                                        pendingTreeGroup = null
+                                        Toast.makeText(context, "未能打开文件夹选择器", Toast.LENGTH_SHORT).show()
+                                    }
+                            }
+                            else -> Unit
                         }
                     }
                 },

@@ -122,7 +122,7 @@ fun AboutScreen(
                     Text(text = "应用用来做什么", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     AboutBullet("ACE 检测", "读取本应用 maps、Hook 包路径、Substrate 库以及模拟器 QEMU/内核特征。")
                     AboutBullet("Root 环境", "识别 FinaSU、KernelSU、Magisk、APatch 等 Root 管理器，以及 Root 模块和 Root 脚本。")
-                    AboutBullet("漏洞检测", "扫描 App、APK、文件或脚本中的 CVE 编号，联网读取 CVE 官方公开记录并显示完整漏洞名称；同时显示利用漏洞获取临时 Root 的工具，例如 RootMyVivo、YcIQRoot、月虹提权、DirtyFrag、GhostLock 等。")
+                    AboutBullet("漏洞检测", "扫描 App、APK、文件或脚本中的 CVE 编号，联网读取 CVE 官方公开记录并显示完整漏洞名称；只有发现 CVE 或明确的漏洞利用脚本证据时才命中，不再仅凭应用名称或“可以 Root 启动”判定漏洞。")
                     AboutBullet("LSP 模块", "解析 Xposed / LSPosed 模块元数据、Hook 入口和作用域。")
                     AboutBullet("安装包", "只列出文件管理器中尚未安装的 APK 文件；已安装应用不会混入安装包分类。")
                     AboutBullet("本地 ADB", "可通过 Shizuku / Stellar 提供的本地 ADB Shell 权限检测进程、系统属性和 /data/local/tmp 脚本。")

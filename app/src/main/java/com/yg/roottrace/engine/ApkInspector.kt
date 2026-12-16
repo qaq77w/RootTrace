@@ -29,8 +29,9 @@ class ApkInspector {
             findings += RawFinding(rule, path ?: sourceLabel, evidence)
         }
 
-        // Package identity checks. Root managers stay in Root; only
-        // vulnerability-based temporary-root tools enter the privilege module.
+        // Package identity is only used as a hint for deeper CVE scanning.
+        // A normal app that merely supports "run as root" must not be reported
+        // as a vulnerability tool without content evidence (CVE/exploit script).
         val lowerPackage = packageName.lowercase(Locale.ROOT)
         knownRootPackages[lowerPackage]?.let { name ->
             add("ROOT-APP-014", "Root 管理器: $name ($packageName)")
@@ -38,12 +39,8 @@ class ApkInspector {
         if (lowerPackage == "org.lsposed.manager") {
             add("LSP-MANAGER-007", "LSPosed 管理器 ($packageName)")
         }
-        knownExploitRootPackages[lowerPackage]?.let { name ->
-            add("VULN-ROOTEXP-002", "漏洞提权 / 临时 Root 工具: $name ($packageName)")
-        }
-        exploitRootLabelKeywords.firstOrNull { label.contains(it, ignoreCase = true) }?.let { keyword ->
-            add("VULN-ROOTEXP-002", "应用名称包含漏洞提权 / 临时 Root 关键词: $keyword")
-        }
+        val identityExploitHint = knownExploitRootPackages.containsKey(lowerPackage) ||
+            exploitRootLabelKeywords.any { label.contains(it, ignoreCase = true) }
 
         if (packageInfo != null) {
             val appFlags = packageInfo.applicationInfo?.flags ?: 0
@@ -73,7 +70,8 @@ class ApkInspector {
         }
 
         if (apk == null || !apk.isFile) return findings
-        val deepCve = cveDeepScan || findings.any { it.ruleId == "VULN-ROOTEXP-002" }
+        val deepCve = cveDeepScan || identityExploitHint ||
+            findings.any { it.ruleId == "VULN-ROOTEXP-002" }
         val apkPath = apk.absolutePath
         try {
             ZipFile(apk).use { zip ->

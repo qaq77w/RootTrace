@@ -1,10 +1,10 @@
-# 根迹扫描 (RootTrace) v1.5.0 正式版
+# 根迹扫描 (RootTrace) v1.5.1 正式版
 
 本地安卓环境与安装包检测工具，KernelSU 风格首页 + HyperOS / MIUI 配色。
 
 - 仓库：[github.com/qaq77w/RootTrace](https://github.com/qaq77w/RootTrace)
 - 最新 APK：[apk/RootTrace-latest.apk](apk/RootTrace-latest.apk)
-- 当前版本 APK：[apk/RootTrace-v1.5.0.apk](apk/RootTrace-v1.5.0.apk)
+- 当前版本 APK：[apk/RootTrace-v1.5.1.apk](apk/RootTrace-v1.5.1.apk)
 - 更新配置：[update.json](update.json)
 - 更新记录：[CHANGELOG.md](CHANGELOG.md)
 
@@ -57,7 +57,7 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 - **CVE 编号检测** (`VULN-CVE-001`)：扫描 App、APK、文件、脚本里的 `CVE-YYYY-NNNNN` 编号。例如 GhostLock / LSPrivilege、RootMyVivo、YcIQRoot、KSuRoot、KuiRoot 中包含 `CVE-2026-43499` 等漏洞编号时，会列出 CVE 并在命中卡片和详情里显示官方完整名称。
 - **CVE 官方记录**：通过 CVE Program 公开 API `https://cveawg.mitre.org/api/cve/<CVE>` 读取标题与描述，链接到 `cve.org` 对应记录；查询结果按 CVE 编号缓存在本机。对应漏洞记录没有标题时使用官方描述。
 - **扫描范围**：脚本和文本资产会扫描 CVE 编号；已经识别为漏洞利用工具的应用以及文件管理器/外部选择的 APK，还会额外扫描 DEX、`resources.arsc` 和原生库。普通应用不会对全部 DEX 做 CVE 深度扫描，以保持扫描速度。
-- **漏洞利用工具** (`VULN-ROOTEXP-002`)：RootMyVivo、YcIQRootv2 Test、月虹提权助手 (`roro.stellar.yuehong`)、DirtyFrag (`df.root`)、GhostLock / LSPrivilege (`org.lsposed.lsprivilege`)、KSuRoot、KuiRoot、Nrfr Root、KingRoot、TowelRoot，以及带有 CVE 编号 + Root 动作的脚本。
+- **漏洞利用证据** (`VULN-ROOTEXP-002`)：只有文件或脚本内容出现“CVE 编号 + Root 动作”等明确证据时才命中。包名或应用名只用于提示是否进行更深的 CVE 扫描，不单独产生漏洞命中；仅提供 Root 启动方式的普通应用不会因此被判为漏洞工具。
 
 漏洞检测结果不会再同时出现在 Root 环境中。GameGuardian、自动点击、透视、权限组合等通用外挂规则已经移除。
 
@@ -68,6 +68,7 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 - 只显示文件管理器中**尚未安装到手机**的 APK 文件
 - 已安装应用不会出现在安装包分类；存储中与已安装包同名的 APK 副本也会跳过
 - 同包名同版本的重复 APK 只显示一个
+- 跳过 Download 等目录中的 `.pending-*` 下载临时文件、`.trashed-*` 回收站临时文件和 `.tmp`/`.partial` 未完成文件，不把它们当作安装包
 - 存储扫描目录：Download、Documents、Desktop、DCIM、Movies、Music、Pictures 等
 - 共享存储里的 `.sh` / `.rc` 脚本也参与 Root/提权判断
 
@@ -82,7 +83,7 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 - 规则库入口
 - 在线更新
 
-仓库已经更新到 v1.5.0 正式版（versionCode 7）。v1.5.0 的内容见 [CHANGELOG.md](CHANGELOG.md)，Release 页也写明了本次更新。此前安装的调试签名版本应用会看到 1.5.0 更新提示，但正式版使用了独立发布签名，安装前需要先卸载旧的调试签名版本；之后使用同一正式密钥签名的版本可以直接覆盖更新。
+仓库已经更新到 v1.5.1 正式版（versionCode 8）。v1.5.1 的内容见 [CHANGELOG.md](CHANGELOG.md)，Release 页也写明了本次更新。v1.5.0 正式版可以直接覆盖更新到 v1.5.1；仍在使用 v1.3.0 / v1.4.0 调试签名版本的用户需要先卸载旧版本一次，之后同一正式密钥签名的版本可以直接覆盖更新。
 
 更新流程：
 
@@ -100,6 +101,12 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 3. 复制为 `apk/RootTrace-v<版本>.apk` 和 `apk/RootTrace-latest.apk`
 4. 修改根目录 `update.json` 的 `versionCode`、`versionName`、`apkUrl`、`notes`
 5. 提交并推送到 `main`
+
+## 卸载与删除
+
+- 卸载应用：打开系统卸载确认界面，由系统完成卸载，不需要 Root 或本地 ADB。
+- 删除共享存储中的 APK / 脚本：已有“所有文件访问”时直接删除；没有该权限时打开系统文件夹选择器，选中包含该文件的目录（如 Download）后通过 SAF 删除，不需要 Root 或本地 ADB。
+- 删除 `/data/adb` 模块、`/data/local/tmp` 等 Root 目录中的文件仍需要 Root。本地 ADB 的 shell 用户没有共享存储写权限，不用于删除文件。
 
 ## 权限
 
@@ -119,8 +126,8 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 
 APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 
-当前版本 v1.5.0 为正式 release 构建，使用独立生成的发布密钥签名（不是 Android Debug 证书）。公开仓库不包含签名密钥，密钥保存在本地 `signing/` 与 `keystore.properties` 中。没有密钥的环境构建 release 会回退到调试签名，仅适合本地测试。单元测试全部通过。
+当前版本 v1.5.1 为正式 release 构建，使用独立生成的发布密钥签名（不是 Android Debug 证书）。公开仓库不包含签名密钥，密钥保存在本地 `signing/` 与 `keystore.properties` 中。没有密钥的环境构建 release 会回退到调试签名，仅适合本地测试。单元测试全部通过。
 
 ### 正式签名安装说明
 
-v1.3.0 / v1.4.0 使用调试证书签名，v1.5.0 起使用正式发布证书。首次从调试版升级到正式版时，请先卸载旧版本，再安装 v1.5.0；之后同一正式证书签名的更新可以直接安装。
+v1.3.0 / v1.4.0 使用调试证书签名，v1.5.0 起使用正式发布证书。首次从调试版升级到正式版时，请先卸载旧版本，再安装 v1.5.0 或更新版本；之后同一正式证书签名的更新（包括 v1.5.1）可以直接安装。
