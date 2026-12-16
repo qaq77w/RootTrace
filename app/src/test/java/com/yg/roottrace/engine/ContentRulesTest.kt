@@ -216,6 +216,15 @@ class ContentRulesTest {
         )
     }
 
+
+    @Test
+    fun cveBytesFinderReadsUtf16Resources() {
+        val bytes = "\u0001CVE-2026-43499\u0002 rtmutex".toByteArray(Charsets.UTF_16LE)
+        val found = ContentRules.scanCveBlobBytes(bytes, "/data/app/base.apk!/resources.arsc")
+        assertEquals("CVE-2026-43499", found.single().cveId)
+        assertTrue(File("src/main/assets/root_scan.sh").readText().contains("scan_cves_in_file"))
+    }
+
     @Test
     fun aggregationGroupsByRuleAndCapsSnippets() {
         val findings = (1..12).map { RawFinding("ROOT-BIN-001", "/data/adb/modules/demo/file$it.sh", "su -c id $it") }

@@ -217,7 +217,10 @@ class RemovalExecutor(private val context: Context) {
         val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return false
         if (!file.path.startsWith(root.path + File.separator)) return false
         val lower = file.name.lowercase()
-        return lower.endsWith(".apk") || lower.endsWith(".sh") || lower.endsWith(".rc")
+        return lower.endsWith(".apk") || lower.endsWith(".sh") || lower.endsWith(".rc") ||
+            lower.endsWith(".so") || lower.endsWith(".ko") || lower.endsWith(".bin") ||
+            lower.endsWith(".img") || lower.endsWith(".dex") || lower.endsWith(".jar") ||
+            lower.endsWith(".elf")
     }
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"

@@ -251,13 +251,28 @@ class Scanner(private val context: Context) {
             val app = info.applicationInfo ?: return@forEachIndexed
             val label = safeLabel(info)
             val apk = runCatching { app.sourceDir?.let(::File) }.getOrNull()
-            val findings = inspector.inspect(
+            val primaryFindings = inspector.inspect(
                 packageName = info.packageName,
                 label = label,
                 apk = apk,
                 packageInfo = info,
                 sourceLabel = "应用: ${info.packageName}",
-            ).filter { RuleCatalog.byId[it.ruleId]?.category != ScanCategory.PACKAGE }
+            )
+            val splitCveFindings = app.splitSourceDirs.orEmpty()
+                .mapNotNull { runCatching { File(it) }.getOrNull() }
+                .filter { it.isFile && it.absolutePath != apk?.absolutePath }
+                .flatMap { split ->
+                    inspector.inspect(
+                        packageName = info.packageName,
+                        label = label,
+                        apk = split,
+                        packageInfo = null,
+                        sourceLabel = "应用分包: ${info.packageName}",
+                        cveDeepScan = true,
+                    ).filter { it.ruleId == "VULN-CVE-001" }
+                }
+            val findings = (primaryFindings + splitCveFindings)
+                .filter { RuleCatalog.byId[it.ruleId]?.category != ScanCategory.PACKAGE }
                 .withoutRootForRootExploit()
             scanned++
             if (findings.isNotEmpty()) {

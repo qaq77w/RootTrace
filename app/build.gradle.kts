@@ -23,8 +23,8 @@ android {
         applicationId = "com.yg.roottrace"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.5.1"
+        versionCode = 9
+        versionName = "1.5.2"
     }
     buildFeatures {
         compose = true

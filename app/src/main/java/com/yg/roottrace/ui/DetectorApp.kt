@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yg.roottrace.engine.DetectorController
 import com.yg.roottrace.engine.RemovalOutcome
+import com.yg.roottrace.model.RemovalKind
 import com.yg.roottrace.model.ScanCategory
 import com.yg.roottrace.model.TargetGroup
 import kotlinx.coroutines.launch
@@ -73,8 +74,26 @@ fun DetectorApp() {
         val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (uris.isNotEmpty()) controller.importApks(uris)
         }
-        val uninstallLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) controller.startScan()
+        val uninstallLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            // Some vendor installers do not return RESULT_OK reliably. Always
+            // refresh after returning from the system uninstall screen.
+            controller.startScan()
+        }
+        val launchSystemUninstall: (String) -> Unit = { packageName ->
+            val uri = Uri.parse("package:$packageName")
+            val deleteIntent = Intent(Intent.ACTION_DELETE, uri).apply {
+                putExtra(Intent.EXTRA_RETURN_RESULT, true)
+            }
+            runCatching { uninstallLauncher.launch(deleteIntent) }
+                .recoverCatching {
+                    val fallback = Intent(Intent.ACTION_UNINSTALL_PACKAGE, uri).apply {
+                        putExtra(Intent.EXTRA_RETURN_RESULT, true)
+                    }
+                    uninstallLauncher.launch(fallback)
+                }
+                .onFailure {
+                    Toast.makeText(context, "未能打开系统卸载界面：${it.message.orEmpty()}", Toast.LENGTH_LONG).show()
+                }
         }
         val documentTreeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             val group = pendingTreeGroup
@@ -188,7 +207,18 @@ fun DetectorApp() {
                 onDismiss = { detailGroup = null },
                 onRemove = {
                     detailGroup = null
-                    confirmGroup = group
+                    if (group.removal?.kind == RemovalKind.UNINSTALL_APP) {
+                        // The system installer itself is the confirmation UI.
+                        // Opening it directly avoids a redundant local dialog.
+                        scope.launch {
+                            when (val outcome = controller.removeGroup(group)) {
+                                is RemovalOutcome.LaunchSystemUninstall -> launchSystemUninstall(outcome.packageName)
+                                else -> Unit
+                            }
+                        }
+                    } else {
+                        confirmGroup = group
+                    }
                 },
             )
         }
@@ -201,13 +231,7 @@ fun DetectorApp() {
                     confirmGroup = null
                     scope.launch {
                         when (val outcome = controller.removeGroup(group)) {
-                            is RemovalOutcome.LaunchSystemUninstall -> {
-                                val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${outcome.packageName}")).apply {
-                                    putExtra(Intent.EXTRA_RETURN_RESULT, true)
-                                }
-                                runCatching { uninstallLauncher.launch(intent) }
-                                    .onFailure { Toast.makeText(context, "未能打开系统卸载界面", Toast.LENGTH_SHORT).show() }
-                            }
+                            is RemovalOutcome.LaunchSystemUninstall -> launchSystemUninstall(outcome.packageName)
                             is RemovalOutcome.RequestStorageAccess -> {
                                 pendingTreeGroup = group
                                 Toast.makeText(context, "请选择包含该文件的文件夹（例如 Download）", Toast.LENGTH_LONG).show()

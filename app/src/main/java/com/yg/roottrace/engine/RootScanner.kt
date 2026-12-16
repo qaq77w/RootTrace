@@ -170,6 +170,19 @@ class RootScanner(private val context: Context) {
                 }
                 "SCAN_BEGIN" -> if (parts.getOrNull(1) == "full_root") fullBegun = true
                 "SCAN_END" -> if (parts.getOrNull(1) == "full_root") fullEnded = true
+                "CVE" -> if (parts.size >= 4) {
+                    val group = parts[1]
+                    val path = parts[2]
+                    val cveId = parts[3].uppercase(Locale.ROOT)
+                    val target: MutableList<RawFinding> = when {
+                        group.startsWith("module:") ->
+                            moduleFindings.getOrPut(group.removePrefix("module:")) { mutableListOf() }
+                        group.startsWith("root:") ->
+                            scripts.getOrPut(group.removePrefix("root:")) { mutableListOf() }
+                        else -> environment
+                    }
+                    target += RawFinding("VULN-CVE-001", path, "文件包含 CVE 编号: $cveId", cveId = cveId)
+                }
                 "FSTART" -> if (parts.size >= 3) {
                     currentGroup = parts[1]
                     currentPath = parts[2]

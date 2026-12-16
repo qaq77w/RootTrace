@@ -177,6 +177,24 @@ object ContentRules {
         return findings
     }
 
+    /** Binary variant that also understands UTF-16 CVE strings in resources. */
+    fun scanCveBlobBytes(
+        bytes: ByteArray,
+        path: String,
+        inPackage: Boolean = false,
+        max: Int = 24,
+    ): List<RawFinding> {
+        val latin = String(bytes, Charsets.ISO_8859_1)
+        val findings = scanCveBlob(latin, path, inPackage, max).toMutableList()
+        if (latin.contains("C\u0000V\u0000E\u0000-\u0000")) {
+            findings += scanCveBlob(String(bytes, Charsets.UTF_16LE), path, inPackage, max)
+        }
+        if (latin.contains("\u0000C\u0000V\u0000E\u0000-")) {
+            findings += scanCveBlob(String(bytes, Charsets.UTF_16BE), path, inPackage, max)
+        }
+        return findings.distinctBy { it.cveId }.take(max)
+    }
+
     fun scanText(
         text: String,
         path: String,

@@ -1,10 +1,10 @@
-# 根迹扫描 (RootTrace) v1.5.1 正式版
+# 根迹扫描 (RootTrace) v1.5.2 正式版
 
 本地安卓环境与安装包检测工具，KernelSU 风格首页 + HyperOS / MIUI 配色。
 
 - 仓库：[github.com/qaq77w/RootTrace](https://github.com/qaq77w/RootTrace)
 - 最新 APK：[apk/RootTrace-latest.apk](apk/RootTrace-latest.apk)
-- 当前版本 APK：[apk/RootTrace-v1.5.1.apk](apk/RootTrace-v1.5.1.apk)
+- 当前版本 APK：[apk/RootTrace-v1.5.2.apk](apk/RootTrace-v1.5.2.apk)
 - 更新配置：[update.json](update.json)
 - 更新记录：[CHANGELOG.md](CHANGELOG.md)
 
@@ -56,7 +56,7 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 
 - **CVE 编号检测** (`VULN-CVE-001`)：扫描 App、APK、文件、脚本里的 `CVE-YYYY-NNNNN` 编号。例如 GhostLock / LSPrivilege、RootMyVivo、YcIQRoot、KSuRoot、KuiRoot 中包含 `CVE-2026-43499` 等漏洞编号时，会列出 CVE 并在命中卡片和详情里显示官方完整名称。
 - **CVE 官方记录**：通过 CVE Program 公开 API `https://cveawg.mitre.org/api/cve/<CVE>` 读取标题与描述，链接到 `cve.org` 对应记录；查询结果按 CVE 编号缓存在本机。对应漏洞记录没有标题时使用官方描述。
-- **扫描范围**：脚本和文本资产会扫描 CVE 编号；已经识别为漏洞利用工具的应用以及文件管理器/外部选择的 APK，还会额外扫描 DEX、`resources.arsc` 和原生库。普通应用不会对全部 DEX 做 CVE 深度扫描，以保持扫描速度。
+- **扫描范围**：脚本和文本资产会扫描 CVE 编号；所有已安装应用的 DEX 与 `resources.arsc` 都会扫描，分包 APK 也会检查；识别为漏洞利用工具的应用和文件管理器/外部选择的 APK 还会额外扫描原生库、assets 和其他条目。共享存储中的 `.so`、`.ko`、`.bin`、`.img`、`.dex`、`.elf` 等二进制文件以及 Root 模块中的内核模块/原生库也会扫描。二进制资源支持 UTF-16 CVE 字符串。
 - **漏洞利用证据** (`VULN-ROOTEXP-002`)：只有文件或脚本内容出现“CVE 编号 + Root 动作”等明确证据时才命中。包名或应用名只用于提示是否进行更深的 CVE 扫描，不单独产生漏洞命中；仅提供 Root 启动方式的普通应用不会因此被判为漏洞工具。
 
 漏洞检测结果不会再同时出现在 Root 环境中。GameGuardian、自动点击、透视、权限组合等通用外挂规则已经移除。
@@ -83,7 +83,7 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 - 规则库入口
 - 在线更新
 
-仓库已经更新到 v1.5.1 正式版（versionCode 8）。v1.5.1 的内容见 [CHANGELOG.md](CHANGELOG.md)，Release 页也写明了本次更新。v1.5.0 正式版可以直接覆盖更新到 v1.5.1；仍在使用 v1.3.0 / v1.4.0 调试签名版本的用户需要先卸载旧版本一次，之后同一正式密钥签名的版本可以直接覆盖更新。
+仓库已经更新到 v1.5.2 正式版（versionCode 9）。v1.5.2 的内容见 [CHANGELOG.md](CHANGELOG.md)，Release 页也写明了本次更新。v1.5.0 / v1.5.1 正式版可以直接覆盖更新到 v1.5.2；仍在使用 v1.3.0 / v1.4.0 调试签名版本的用户需要先卸载旧版本一次，之后同一正式密钥签名的版本可以直接覆盖更新。
 
 更新流程：
 
@@ -104,13 +104,14 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 
 ## 卸载与删除
 
-- 卸载应用：打开系统卸载确认界面，由系统完成卸载，不需要 Root 或本地 ADB。
+- 卸载应用：点击卸载直接打开系统卸载确认界面，由系统完成卸载，不需要 Root 或本地 ADB。Android 11+ 的 `REQUEST_DELETE_PACKAGES` 普通权限已声明。
 - 删除共享存储中的 APK / 脚本：已有“所有文件访问”时直接删除；没有该权限时打开系统文件夹选择器，选中包含该文件的目录（如 Download）后通过 SAF 删除，不需要 Root 或本地 ADB。
 - 删除 `/data/adb` 模块、`/data/local/tmp` 等 Root 目录中的文件仍需要 Root。本地 ADB 的 shell 用户没有共享存储写权限，不用于删除文件。
 
 ## 权限
 
-- `INTERNET`：只用于读取更新和下载仓库中的 APK
+- `INTERNET`：只用于读取更新、下载仓库中的 APK 和查询 CVE 官方公开记录
+- `REQUEST_DELETE_PACKAGES`：用于请求系统卸载应用（Android 11+ 的普通权限）
 - `QUERY_ALL_PACKAGES`：本地枚举已安装应用
 - `MANAGE_EXTERNAL_STORAGE` / `READ_EXTERNAL_STORAGE`：扫描存储 APK 与脚本
 - Root（su）：可选，授权后扫描 Root 环境和根目录
@@ -126,8 +127,8 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 
 APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 
-当前版本 v1.5.1 为正式 release 构建，使用独立生成的发布密钥签名（不是 Android Debug 证书）。公开仓库不包含签名密钥，密钥保存在本地 `signing/` 与 `keystore.properties` 中。没有密钥的环境构建 release 会回退到调试签名，仅适合本地测试。单元测试全部通过。
+当前版本 v1.5.2 为正式 release 构建，使用独立生成的发布密钥签名（不是 Android Debug 证书）。公开仓库不包含签名密钥，密钥保存在本地 `signing/` 与 `keystore.properties` 中。没有密钥的环境构建 release 会回退到调试签名，仅适合本地测试。单元测试全部通过。
 
 ### 正式签名安装说明
 
-v1.3.0 / v1.4.0 使用调试证书签名，v1.5.0 起使用正式发布证书。首次从调试版升级到正式版时，请先卸载旧版本，再安装 v1.5.0 或更新版本；之后同一正式证书签名的更新（包括 v1.5.1）可以直接安装。
+v1.3.0 / v1.4.0 使用调试证书签名，v1.5.0 起使用正式发布证书。首次从调试版升级到正式版时，请先卸载旧版本，再安装 v1.5.0 或更新版本；之后同一正式证书签名的更新（包括 v1.5.2）可以直接安装。

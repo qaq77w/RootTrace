@@ -1,5 +1,19 @@
 # 更新记录
 
+## v1.5.2 正式版（versionCode 9）
+
+本次修复：
+
+- **CVE 漏报修复**：
+  - 所有已安装应用的 DEX 与 `resources.arsc` 都会扫描 CVE 编号，不再只依赖应用名提示。
+  - 安装分包 APK（split APK）也会扫描。
+  - 识别为漏洞工具的应用和外部 APK 会扫描原生库、assets 与其他条目。
+  - 共享存储中的 `.so`、`.ko`、`.bin`、`.img`、`.dex`、`.elf` 文件会直接扫描 CVE 编号，例如 `libextract.so` 中的 `CVE-2026-43499` 可以检出。
+  - Root 模块和 `/data/local/tmp` 中的内核模块/原生库也会扫描。
+  - 支持 UTF-16 编码的 CVE 字符串。
+- **卸载无反应修复**：声明 Android 11+ 系统卸载所需的 `REQUEST_DELETE_PACKAGES` 普通权限；点击卸载直接打开系统卸载确认界面，不再先弹出多余的应用内确认框。
+- 继续使用 v1.5.0 起的正式发布签名，v1.5.0 / v1.5.1 可以直接覆盖更新。
+
 ## v1.5.1 正式版（versionCode 8）
 
 本次 bug 修复：

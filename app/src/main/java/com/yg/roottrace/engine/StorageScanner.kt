@@ -17,6 +17,7 @@ import com.yg.roottrace.model.ScanOptions
 import com.yg.roottrace.model.TargetGroup
 import com.yg.roottrace.model.TargetKind
 import com.yg.roottrace.model.withoutRootForRootExploit
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.ArrayDeque
 import java.util.Locale
@@ -46,15 +47,17 @@ class StorageScanner(private val context: Context) {
 
         val apkFiles = mutableListOf<File>()
         val scriptFiles = mutableListOf<File>()
-        enumerate(root, apkFiles, scriptFiles)
+        val binaryFiles = mutableListOf<File>()
+        enumerate(root, apkFiles, scriptFiles, binaryFiles)
 
         // Browser downloads keep in-progress/trashed copies as hidden .pending-*
         // or .trashed-* files. They are not user-visible installer files and an
         // already-installed app can still have such a temporary copy around.
-        val temporaryFiles = (apkFiles + scriptFiles).filter { isTemporaryDownload(it.name) }
+        val temporaryFiles = (apkFiles + scriptFiles + binaryFiles).filter { isTemporaryDownload(it.name) }
         if (temporaryFiles.isNotEmpty()) {
             apkFiles.removeAll { isTemporaryDownload(it.name) }
             scriptFiles.removeAll { isTemporaryDownload(it.name) }
+            binaryFiles.removeAll { isTemporaryDownload(it.name) }
             notices += ScanNotice("已跳过 ${temporaryFiles.size} 个下载中或回收站临时文件，不作为安装包显示。")
         }
 
@@ -63,6 +66,10 @@ class StorageScanner(private val context: Context) {
             notices += ScanNotice("存储中发现 ${apkFiles.size} 个 APK，本次扫描最近修改的 ${apksToScan.size} 个。")
         }
         val scriptsToScan = scriptFiles.sortedByDescending { it.lastModified() }.take(MAX_SCRIPT_FILES)
+        val binariesToScan = binaryFiles.sortedByDescending { it.lastModified() }.take(MAX_CVE_BINARY_FILES)
+        if (binaryFiles.size > binariesToScan.size) {
+            notices += ScanNotice("存储中发现 ${binaryFiles.size} 个可扫描的原生库/二进制/内核模块，本次检查最近修改的 ${binariesToScan.size} 个。")
+        }
         val inspector = ApkInspector()
         val flags = PackageManager.GET_PERMISSIONS or PackageManager.GET_META_DATA or PackageManager.GET_SERVICES
         val installedPackages = runCatching {
@@ -175,6 +182,35 @@ class StorageScanner(private val context: Context) {
             }
         }
 
+        // CVE identifiers also live in loose native libraries, kernel modules
+        // and firmware files (e.g. libextract.so). Scan them directly without
+        // requiring the file to be an APK or a shell script.
+        var scannedBinaries = 0
+        binariesToScan.forEachIndexed { index, file ->
+            if (index % 4 == 0) onProgress("正在检查二进制文件 ${index + 1} / ${binariesToScan.size}")
+            val bytes = readFilePrefix(file, MAX_CVE_BINARY_BYTES) ?: return@forEachIndexed
+            scannedBinaries++
+            val findings = ContentRules.scanCveBlobBytes(bytes, file.absolutePath)
+                .filter { RuleCatalog.byId[it.ruleId]?.category == ScanCategory.CHEAT }
+            if (findings.isEmpty()) return@forEachIndexed
+            val matches = Aggregation.merge(findings)
+            if (matches.isEmpty()) return@forEachIndexed
+            groups += TargetGroup(
+                id = "storage-cve:${file.absolutePath}",
+                title = file.name,
+                subtitle = "文件 · ${file.parentFile?.absolutePath ?: "存储"}",
+                kind = TargetKind.FILE,
+                hits = matches,
+                removal = Removal(
+                    kind = RemovalKind.DELETE_FILE,
+                    label = "删除文件",
+                    paths = listOf(file.absolutePath),
+                    note = "删除这个包含 CVE 编号的文件（无 Root 时使用系统文件夹授权）",
+                ),
+                path = file.absolutePath,
+            )
+        }
+
         if (unreadableApks > 0) notices += ScanNotice("有 $unreadableApks 个 APK 无法读取或解析，已跳过。", isWarning = true)
         if (skippedInstalledApks > 0) {
             notices += ScanNotice("已跳过 $skippedInstalledApks 个已安装应用的 APK 副本，安装包分类只保留未安装的 APK 文件。")
@@ -183,10 +219,25 @@ class StorageScanner(private val context: Context) {
             notices += ScanNotice("已跳过 $skippedDuplicateApks 个同包名同版本的重复 APK 文件。")
         }
         if (groups.isNotEmpty()) {
-            notices += ScanNotice("存储扫描完成：检查 ${scannedApks} 个 APK、${scannedScripts} 个脚本，发现 ${groups.size} 个风险文件。")
+            notices += ScanNotice("存储扫描完成：检查 ${scannedApks} 个 APK、${scannedScripts} 个脚本、${scannedBinaries} 个原生库/二进制文件，发现 ${groups.size} 个风险文件。")
         }
         return StorageScanResult(groups, scannedApks, scannedScripts, notices)
     }
+
+    private fun readFilePrefix(file: File, maxBytes: Int): ByteArray? = runCatching {
+        file.inputStream().use { input ->
+            val out = ByteArrayOutputStream(minOf(maxBytes, 64 * 1024))
+            val buffer = ByteArray(16 * 1024)
+            var total = 0
+            while (total < maxBytes) {
+                val read = input.read(buffer, 0, minOf(buffer.size, maxBytes - total))
+                if (read < 0) break
+                out.write(buffer, 0, read)
+                total += read
+            }
+            out.toByteArray()
+        }
+    }.getOrNull()
 
     private fun isTemporaryDownload(name: String): Boolean {
         val lower = name.lowercase(Locale.ROOT)
@@ -194,7 +245,12 @@ class StorageScanner(private val context: Context) {
             lower.startsWith(".tmp") || lower.endsWith(".tmp") || lower.endsWith(".partial")
     }
 
-    private fun enumerate(root: File, apks: MutableList<File>, scripts: MutableList<File>) {
+    private fun enumerate(
+        root: File,
+        apks: MutableList<File>,
+        scripts: MutableList<File>,
+        binaries: MutableList<File>,
+    ) {
         val queue = ArrayDeque<Pair<File, Int>>()
         queue.add(root to 0)
         var visited = 0
@@ -213,6 +269,11 @@ class StorageScanner(private val context: Context) {
                         lower.endsWith(".apk") && child.length() > 0L && apks.size < MAX_FOUND_APKS -> apks += child
                         (lower.endsWith(".sh") || lower.endsWith(".rc")) &&
                             child.length() in 1..(512 * 1024L) && scripts.size < MAX_FOUND_SCRIPTS -> scripts += child
+                        (lower.endsWith(".so") || lower.endsWith(".ko") || lower.endsWith(".bin") ||
+                            lower.endsWith(".img") || lower.endsWith(".dex") || lower.endsWith(".jar") ||
+                            lower.endsWith(".elf")) &&
+                            child.length() in 1..MAX_CVE_BINARY_BYTES &&
+                            binaries.size < MAX_FOUND_BINARIES -> binaries += child
                     }
                 }
             }
@@ -229,6 +290,9 @@ class StorageScanner(private val context: Context) {
         private const val MAX_SCRIPT_FILES = 200
         private const val MAX_FOUND_APKS = 600
         private const val MAX_FOUND_SCRIPTS = 400
+        private const val MAX_FOUND_BINARIES = 200
+        private const val MAX_CVE_BINARY_FILES = 100
+        private const val MAX_CVE_BINARY_BYTES = 8 * 1024 * 1024
         private const val MAX_DEPTH = 5
         private const val MAX_VISITED = 60_000
         private val SKIPPED_DIRS = setOf("Android", "thumbnails", "trash", "cache")

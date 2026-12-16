@@ -113,6 +113,16 @@ scan_file() {
   printf '\nFEND\n'
 }
 
+scan_cves_in_file() {
+  group="$1"
+  f="$2"
+  ids=$(grep -a -o -i -E 'CVE-[0-9]{4}-[0-9]{4,}' "$f" 2>/dev/null | tr '[:lower:]' '[:upper:]' | sort -u | head -n 16)
+  [ -n "$ids" ] || return 0
+  printf '%s\n' "$ids" | while IFS= read -r id; do
+    [ -n "$id" ] && printf 'CVE\t%s\t%s\t%s\n' "$group" "$f" "$id"
+  done
+}
+
 scan_module_dir() {
   dir="$1"
   # Scripts and metadata first, so the 24-file budget never misses service.sh
@@ -132,6 +142,16 @@ scan_module_dir() {
       *.sh) continue ;;
     esac
     is_candidate "$f" && scan_file "module:$dir" "$f"
+  done
+  # CVE identifiers can live in kernel modules, native libs, firmware or
+  # no-extension exploit binaries; scan a bounded binary set too.
+  for pat in '*.ko' '*.so' '*.bin' '*.img' '*.dex' 'lib*' '*exploit*' '*poc*' '*cve*'; do
+    find "$dir" -type f -size -8M -name "$pat" 2>/dev/null | head -n 8
+  done | sort -u | head -n 24 | while IFS= read -r f; do
+    case "$f" in
+      *.sh|*.rc|*.txt|*.prop|*.json|*.conf|*.cfg|*.list|*.js|*.lua|*.py) continue ;;
+    esac
+    scan_cves_in_file "module:$dir" "$f"
   done
 }
 
@@ -153,4 +173,14 @@ for d in /data/adb /data/adb/service.d /data/adb/post-fs-data.d /data/local/tmp 
   done
 done
 
+# CVE identifiers in loose root-side binaries (kernel modules, payloads, etc.).
+for d in /data/adb /data/adb/service.d /data/adb/post-fs-data.d /data/local/tmp /system/etc/init.d; do
+  [ -d "$d" ] || continue
+  find "$d" -maxdepth 1 -type f -size -8M \( -name '*.ko' -o -name '*.so' -o -name '*.bin' -o -name '*.img' -o -name '*.dex' \) 2>/dev/null |
+  head -n 16 | while IFS= read -r f; do
+    scan_cves_in_file "root:$d" "$f"
+  done
+done
+
 printf 'DONE\troot_scan\n'
+

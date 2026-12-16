@@ -76,7 +76,8 @@ class ApkInspector {
         try {
             ZipFile(apk).use { zip ->
                 var cveTextBudget = 256 * 1024
-                var cveBinaryBudget = 24 * 1024 * 1024
+                var cveCoreBudget = 16 * 1024 * 1024
+                var cveDeepBudget = 24 * 1024 * 1024
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
@@ -128,17 +129,37 @@ class ApkInspector {
                             )
                         }
                     }
-                    if (deepCve && cveBinaryBudget > 0 && entry.size in 1..(12 * 1024 * 1024) &&
-                        isCveBinaryEntry(lower)
-                    ) {
-                        val allowed = minOf(entry.size.toLong(), cveBinaryBudget.toLong()).toInt()
+                    val isCoreCveEntry = lower.endsWith(".dex") || lower == "resources.arsc"
+                    // DEX and resources.arsc are always scanned for CVE IDs,
+                    // even for apps with a harmless-looking name. This avoids
+                    // missing real CVE strings in an installed application.
+                    if (isCoreCveEntry && cveCoreBudget > 0 && entry.size in 1..(12 * 1024 * 1024)) {
+                        val allowed = minOf(entry.size.toLong(), cveCoreBudget.toLong()).toInt()
                         val bytes = readEntryBytes(zip, name, allowed)
                         if (bytes != null) {
-                            cveBinaryBudget -= bytes.size
-                            val blob = String(bytes, Charsets.ISO_8859_1)
+                            cveCoreBudget -= bytes.size
                             addAll(
                                 findings,
-                                ContentRules.scanCveBlob(blob, "$apkPath!/$name", inPackage = true),
+                                ContentRules.scanCveBlobBytes(bytes, "$apkPath!/$name", inPackage = true),
+                                apkPath,
+                                name,
+                            )
+                        }
+                    }
+                    // Exploit-likely and explicitly selected APKs get a wider
+                    // pass across native libraries, assets and other entries.
+                    if (deepCve && !isCoreCveEntry && cveDeepBudget > 0 &&
+                        entry.size in 1..(8 * 1024 * 1024) &&
+                        !lower.endsWith(".sh") && !lower.endsWith(".rc") &&
+                        !(isCveTextEntry(lower) && entry.size <= 64 * 1024)
+                    ) {
+                        val allowed = minOf(entry.size.toLong(), cveDeepBudget.toLong()).toInt()
+                        val bytes = readEntryBytes(zip, name, allowed)
+                        if (bytes != null) {
+                            cveDeepBudget -= bytes.size
+                            addAll(
+                                findings,
+                                ContentRules.scanCveBlobBytes(bytes, "$apkPath!/$name", inPackage = true),
                                 apkPath,
                                 name,
                             )
@@ -224,10 +245,6 @@ class ApkInspector {
         val ext = lowerName.substringAfterLast('.', "")
         return ext in setOf("txt", "json", "js", "prop", "conf", "cfg", "list", "py", "lua", "xml", "html", "md")
     }
-
-    private fun isCveBinaryEntry(lowerName: String): Boolean =
-        lowerName.endsWith(".dex") || lowerName == "resources.arsc" ||
-            (lowerName.startsWith("lib/") && lowerName.endsWith(".so"))
 
     private fun readEntry(zip: ZipFile, name: String, maxBytes: Int): String? =
         try {
