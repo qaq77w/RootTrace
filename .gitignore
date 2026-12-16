@@ -6,3 +6,6 @@ local.properties
 *.iml
 .idea/
 .DS_Store
+
+keystore.properties
+signing/

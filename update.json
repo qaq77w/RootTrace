@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "1.4.0",
+  "versionCode": 7,
+  "versionName": "1.5.0",
   "apkUrl": "https://raw.githubusercontent.com/qaq77w/RootTrace/refs/heads/main/apk/RootTrace-latest.apk",
   "releaseUrl": "https://github.com/qaq77w/RootTrace/releases",
-  "notes": "“提权软件”模块更名为“漏洞检测”并换成 Linux 高危漏洞图标；支持扫描 App、APK、文件与脚本中的公开 CVE 编号，联网读取 CVE 官方记录并在命中下方显示完整漏洞名称（例如 CVE-2026-43499）。"
+  "notes": "正式版发布：采用独立发布签名；如果之前安装的是调试签名测试版，需要先卸载旧版再安装正式版。功能包含“漏洞检测”模块、Linux 高危漏洞图标、CVE 官方公开记录联网查询和完整漏洞名称显示。"
 }

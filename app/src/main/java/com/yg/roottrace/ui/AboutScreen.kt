@@ -100,7 +100,7 @@ fun AboutScreen(
                     Text(text = "根迹扫描", color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "版本 v$versionName · 版本号 $versionCode",
+                        text = "正式版 · v$versionName · 版本号 $versionCode",
                         color = colors.accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,

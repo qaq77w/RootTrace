@@ -1,11 +1,12 @@
-# 根迹扫描 (RootTrace) v1.4.0
+# 根迹扫描 (RootTrace) v1.5.0 正式版
 
 本地安卓环境与安装包检测工具，KernelSU 风格首页 + HyperOS / MIUI 配色。
 
 - 仓库：[github.com/qaq77w/RootTrace](https://github.com/qaq77w/RootTrace)
 - 最新 APK：[apk/RootTrace-latest.apk](apk/RootTrace-latest.apk)
-- 当前版本 APK：[apk/RootTrace-v1.4.0.apk](apk/RootTrace-v1.4.0.apk)
+- 当前版本 APK：[apk/RootTrace-v1.5.0.apk](apk/RootTrace-v1.5.0.apk)
 - 更新配置：[update.json](update.json)
+- 更新记录：[CHANGELOG.md](CHANGELOG.md)
 
 ## 应用用来做什么
 
@@ -81,7 +82,7 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 - 规则库入口
 - 在线更新
 
-本轮更新还会把仓库更新到 v1.4.0（versionCode 6）；已安装 v1.3.0 的应用可以通过关于页面检测到它。
+仓库已经更新到 v1.5.0 正式版（versionCode 7）。v1.5.0 的内容见 [CHANGELOG.md](CHANGELOG.md)，Release 页也写明了本次更新。此前安装的调试签名版本应用会看到 1.5.0 更新提示，但正式版使用了独立发布签名，安装前需要先卸载旧的调试签名版本；之后使用同一正式密钥签名的版本可以直接覆盖更新。
 
 更新流程：
 
@@ -118,4 +119,8 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 
 APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 
-当前版本 v1.4.0 为 release 构建，使用 Android 默认调试证书签名，可以直接侧载安装。单元测试全部通过。
+当前版本 v1.5.0 为正式 release 构建，使用独立生成的发布密钥签名（不是 Android Debug 证书）。公开仓库不包含签名密钥，密钥保存在本地 `signing/` 与 `keystore.properties` 中。没有密钥的环境构建 release 会回退到调试签名，仅适合本地测试。单元测试全部通过。
+
+### 正式签名安装说明
+
+v1.3.0 / v1.4.0 使用调试证书签名，v1.5.0 起使用正式发布证书。首次从调试版升级到正式版时，请先卸载旧版本，再安装 v1.5.0；之后同一正式证书签名的更新可以直接安装。
