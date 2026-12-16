@@ -1,5 +1,14 @@
 # 更新记录
 
+## v1.5.4 正式版（versionCode 11）
+
+本次修复：
+
+- **DirtyFrag / DFRoot 漏洞漏报**：为经过核对的漏洞利用软件增加软件指纹映射。`df.root` / DirtyFrag / DFRoot 和 `libdfroot.so` 对应 `CVE-2026-43284`，即使 1.16-vr 等构建的 APK 里没有写出 CVE 字面量，也会进入漏洞检测并显示 CVE 官方完整名称。
+- 保留所有 CVE 字符串扫描与官方 API 查询；普通 Root 启动器没有 CVE 指纹，不会像 Nrfr Root 那样仅凭名称被误报。
+- 包含 v1.5.2 / v1.5.3 的全部修复。
+- 使用正式发布签名，v1.5.0 起可以直接覆盖更新。
+
 ## v1.5.3 正式版（versionCode 10）
 
 本次修复：

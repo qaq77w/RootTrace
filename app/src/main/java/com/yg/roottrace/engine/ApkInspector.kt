@@ -15,6 +15,22 @@ import java.util.zip.ZipFile
  * APK entries. Installed packages are scanned from their base APK.
  */
 class ApkInspector {
+    private data class CveFingerprint(
+        val name: String,
+        val packages: Set<String>,
+        val nativeLibs: Set<String> = emptySet(),
+        val cveIds: List<String>,
+    )
+
+    private val cveFingerprints = listOf(
+        CveFingerprint(
+            name = "DirtyFrag / DFRoot",
+            packages = setOf("df.root"),
+            nativeLibs = setOf("libdfroot.so"),
+            cveIds = listOf("CVE-2026-43284"),
+        ),
+    )
+
 
     fun inspect(
         packageName: String,
@@ -41,6 +57,35 @@ class ApkInspector {
         }
         val identityExploitHint = knownExploitRootPackages.containsKey(lowerPackage) ||
             exploitRootLabelKeywords.any { label.contains(it, ignoreCase = true) }
+
+        // Verified exploit fingerprints for CVE IDs that are not always written
+        // as plain strings inside an APK. DirtyFrag-vr / DFRoot (df.root) is a
+        // public CVE-2026-43284 exploit; some 1.16-vr builds only embed the
+        // exploit module and never contain the literal CVE ID.
+        val fingerprintFindings = mutableListOf<RawFinding>()
+        val fingerprintCves = HashSet<String>()
+        fun addFingerprint(findingsTarget: MutableList<RawFinding>, fp: CveFingerprint, path: String, evidence: String) {
+            fp.cveIds.forEach { cveId ->
+                if (fingerprintCves.add(cveId)) {
+                    findingsTarget += RawFinding(
+                        ruleId = "VULN-CVE-001",
+                        path = path,
+                        evidence = evidence,
+                        cveId = cveId,
+                    )
+                }
+            }
+        }
+        cveFingerprints.forEach { fp ->
+            if (lowerPackage in fp.packages) {
+                addFingerprint(
+                    fingerprintFindings,
+                    fp,
+                    sourceLabel,
+                    "已知漏洞利用程序指纹: ${fp.name} ($packageName) → ${fp.cveIds.joinToString(", ")}",
+                )
+            }
+        }
 
         if (packageInfo != null) {
             val appFlags = packageInfo.applicationInfo?.flags ?: 0
@@ -69,9 +114,13 @@ class ApkInspector {
             }
         }
 
-        if (apk == null || !apk.isFile) return findings
+        if (apk == null || !apk.isFile) {
+            val existing = findings.filter { it.ruleId == "VULN-CVE-001" }.mapNotNull { it.cveId }.toSet()
+            findings += fingerprintFindings.filter { it.cveId !in existing }
+            return findings
+        }
         val deepCve = cveDeepScan || identityExploitHint ||
-            findings.any { it.ruleId == "VULN-ROOTEXP-002" }
+            findings.any { it.ruleId == "VULN-ROOTEXP-002" } || fingerprintFindings.isNotEmpty()
         val apkPath = apk.absolutePath
         try {
             ZipFile(apk).use { zip ->
@@ -84,6 +133,18 @@ class ApkInspector {
                     if (entry.isDirectory) continue
                     val name = entry.name.replace('\\', '/')
                     val lower = name.lowercase(Locale.ROOT)
+
+                    val baseName = lower.substringAfterLast('/')
+                    cveFingerprints.forEach { fp ->
+                        if (baseName in fp.nativeLibs) {
+                            addFingerprint(
+                                fingerprintFindings,
+                                fp,
+                                "$apkPath!/$name",
+                                "漏洞利用原生库指纹: ${fp.name} ($name) → ${fp.cveIds.joinToString(", ")}",
+                            )
+                        }
+                    }
 
                     // Entry names are cheap and catch module metadata and native
                     // hooking libraries without reading file bodies.
@@ -221,6 +282,8 @@ class ApkInspector {
         } catch (_: Throwable) {
             // A malformed or protected APK still yields identity findings.
         }
+        val existingCves = findings.filter { it.ruleId == "VULN-CVE-001" }.mapNotNull { it.cveId }.toSet()
+        findings += fingerprintFindings.filter { it.cveId !in existingCves }
         return findings
     }
 

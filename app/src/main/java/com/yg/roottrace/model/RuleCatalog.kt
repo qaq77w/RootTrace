@@ -53,7 +53,7 @@ object RuleCatalog {
         RuleDefinition("LSP-MANAGER-007", LSP, MEDIUM, "LSPosed 管理器", "安装包命中 LSPosed 管理器。"),
 
         // Public CVE references and vulnerability-based temporary-root tools
-        RuleDefinition("VULN-CVE-001", CHEAT, HIGH, "CVE 高危漏洞", "应用、文件或脚本内容包含公开 CVE 编号；应用联网读取 CVE 官方公开记录，并在命中下方显示完整漏洞名称。"),
+        RuleDefinition("VULN-CVE-001", CHEAT, HIGH, "CVE 高危漏洞", "应用、文件或脚本内容包含公开 CVE 编号，或命中经过校验的漏洞利用程序指纹（例如 DirtyFrag / DFRoot → CVE-2026-43284）；应用联网读取 CVE 官方公开记录，并在命中下方显示完整漏洞名称。"),
         RuleDefinition("VULN-ROOTEXP-002", CHEAT, HIGH, "漏洞利用 / 临时 Root 工具或脚本", "发现 KingRoot、TowelRoot、Dirty Pipe 等利用系统漏洞获取临时 Root 的应用、脚本或特征。"),
 
         // Package checks

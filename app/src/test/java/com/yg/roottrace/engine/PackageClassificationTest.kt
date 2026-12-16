@@ -29,6 +29,21 @@ class PackageClassificationTest {
     }
 
     @Test
+    fun dirtyFragFingerprintProducesItsCve() {
+        val findings = ApkInspector().inspect(
+            packageName = "df.root",
+            label = "DirtyFrag",
+            apk = null,
+            packageInfo = null,
+            sourceLabel = "test",
+        ).filter { it.ruleId == "VULN-CVE-001" }
+        assertTrue(
+            "DirtyFrag must map to CVE-2026-43284 even without a literal CVE string",
+            findings.any { it.cveId == "CVE-2026-43284" },
+        )
+    }
+
+    @Test
     fun rootLauncherNameAloneIsNotAVulnerabilityFinding() {
         val findings = ApkInspector().inspect(
             packageName = "com.lmhcodes.nrfr.root",
