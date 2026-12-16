@@ -1,10 +1,10 @@
-# 根迹扫描 (RootTrace) v1.5.2 正式版
+# 根迹扫描 (RootTrace) v1.5.3 正式版
 
 本地安卓环境与安装包检测工具，KernelSU 风格首页 + HyperOS / MIUI 配色。
 
 - 仓库：[github.com/qaq77w/RootTrace](https://github.com/qaq77w/RootTrace)
 - 最新 APK：[apk/RootTrace-latest.apk](apk/RootTrace-latest.apk)
-- 当前版本 APK：[apk/RootTrace-v1.5.2.apk](apk/RootTrace-v1.5.2.apk)
+- 当前版本 APK：[apk/RootTrace-v1.5.3.apk](apk/RootTrace-v1.5.3.apk)
 - 更新配置：[update.json](update.json)
 - 更新记录：[CHANGELOG.md](CHANGELOG.md)
 
@@ -65,9 +65,10 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 `META-INF/xposed/module.prop`、`java_init.list`、`scope.list`、`assets/xposed_init`、Manifest 的 Xposed 元数据、LSPosed 原生库和管理器。
 
 ### 安装包
-- 只显示文件管理器中**尚未安装到手机**的 APK 文件
-- 已安装应用不会出现在安装包分类；存储中与已安装包同名的 APK 副本也会跳过
-- 同包名同版本的重复 APK 只显示一个
+- 扫描手机存储中的有风险 APK **文件**，包括与已安装应用同包名或同版本的下载文件
+- 文件本身作为安装包条目显示，已安装应用条目不会出现在这里；同包名同版本的重复文件只保留一个
+- 不会再因为“该应用已经安装”而跳过风险 APK；FinaSU、GhostLock 等应用的升级包或副本仍会被检查并显示
+- 已安装应用对应的 APK 文件副本不会在 Root / LSP 分类里重复显示，但 CVE 命中仍归入漏洞检测
 - 跳过 Download 等目录中的 `.pending-*` 下载临时文件、`.trashed-*` 回收站临时文件和 `.tmp`/`.partial` 未完成文件，不把它们当作安装包
 - 存储扫描目录：Download、Documents、Desktop、DCIM、Movies、Music、Pictures 等
 - 共享存储里的 `.sh` / `.rc` 脚本也参与 Root/提权判断
@@ -83,7 +84,7 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 - 规则库入口
 - 在线更新
 
-仓库已经更新到 v1.5.2 正式版（versionCode 9）。v1.5.2 的内容见 [CHANGELOG.md](CHANGELOG.md)，Release 页也写明了本次更新。v1.5.0 / v1.5.1 正式版可以直接覆盖更新到 v1.5.2；仍在使用 v1.3.0 / v1.4.0 调试签名版本的用户需要先卸载旧版本一次，之后同一正式密钥签名的版本可以直接覆盖更新。
+仓库已经更新到 v1.5.3 正式版（versionCode 10）。v1.5.3 的内容见 [CHANGELOG.md](CHANGELOG.md)，Release 页也写明了本次更新。v1.5.0 / v1.5.1 / v1.5.2 正式版可以直接覆盖更新到 v1.5.3；仍在使用 v1.3.0 / v1.4.0 调试签名版本的用户需要先卸载旧版本一次，之后同一正式密钥签名的版本可以直接覆盖更新。
 
 更新流程：
 
@@ -127,8 +128,8 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 
 APK 输出：`app/build/outputs/apk/release/app-release.apk`。
 
-当前版本 v1.5.2 为正式 release 构建，使用独立生成的发布密钥签名（不是 Android Debug 证书）。公开仓库不包含签名密钥，密钥保存在本地 `signing/` 与 `keystore.properties` 中。没有密钥的环境构建 release 会回退到调试签名，仅适合本地测试。单元测试全部通过。
+当前版本 v1.5.3 为正式 release 构建，使用独立生成的发布密钥签名（不是 Android Debug 证书）。公开仓库不包含签名密钥，密钥保存在本地 `signing/` 与 `keystore.properties` 中。没有密钥的环境构建 release 会回退到调试签名，仅适合本地测试。单元测试全部通过。
 
 ### 正式签名安装说明
 
-v1.3.0 / v1.4.0 使用调试证书签名，v1.5.0 起使用正式发布证书。首次从调试版升级到正式版时，请先卸载旧版本，再安装 v1.5.0 或更新版本；之后同一正式证书签名的更新（包括 v1.5.2）可以直接安装。
+v1.3.0 / v1.4.0 使用调试证书签名，v1.5.0 起使用正式发布证书。首次从调试版升级到正式版时，请先卸载旧版本，再安装 v1.5.0 或更新版本；之后同一正式证书签名的更新（包括 v1.5.3）可以直接安装。

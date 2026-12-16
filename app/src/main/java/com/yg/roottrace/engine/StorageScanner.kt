@@ -79,7 +79,6 @@ class StorageScanner(private val context: Context) {
         var scannedApks = 0
         var scannedScripts = 0
         var unreadableApks = 0
-        var skippedInstalledApks = 0
         var skippedDuplicateApks = 0
 
         apksToScan.forEachIndexed { index, file ->
@@ -87,10 +86,6 @@ class StorageScanner(private val context: Context) {
             val name = file.name
             val info = runCatching { pm.getPackageArchiveInfo(file.absolutePath, flags) }.getOrNull()
             val archivePackage = info?.packageName
-            if (archivePackage != null && archivePackage in installedPackages) {
-                skippedInstalledApks++
-                return@forEachIndexed
-            }
             if (archivePackage != null) {
                 val key = "$archivePackage:${info.longVersionCode}"
                 if (!seenApkKeys.add(key)) {
@@ -144,6 +139,14 @@ class StorageScanner(private val context: Context) {
                     ),
                     packageName = packageName,
                     path = file.absolutePath,
+                    displayCategories = if (archivePackage != null && archivePackage in installedPackages) {
+                        buildList {
+                            add(ScanCategory.PACKAGE)
+                            if (matches.any { it.rule.category == ScanCategory.CHEAT }) add(ScanCategory.CHEAT)
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -212,9 +215,6 @@ class StorageScanner(private val context: Context) {
         }
 
         if (unreadableApks > 0) notices += ScanNotice("有 $unreadableApks 个 APK 无法读取或解析，已跳过。", isWarning = true)
-        if (skippedInstalledApks > 0) {
-            notices += ScanNotice("已跳过 $skippedInstalledApks 个已安装应用的 APK 副本，安装包分类只保留未安装的 APK 文件。")
-        }
         if (skippedDuplicateApks > 0) {
             notices += ScanNotice("已跳过 $skippedDuplicateApks 个同包名同版本的重复 APK 文件。")
         }

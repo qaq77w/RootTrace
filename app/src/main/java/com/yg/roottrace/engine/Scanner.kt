@@ -340,10 +340,6 @@ class Scanner(private val context: Context) {
                 val label = runCatching { app?.loadLabel(pm)?.toString() }.getOrNull()
                     ?.takeIf { it.isNotBlank() } ?: name
                 val packageName = info.packageName
-                val alreadyInstalled = runCatching {
-                    pm.getPackageInfo(packageName, 0)
-                    true
-                }.getOrDefault(false)
                 val findings = inspector.inspect(
                     packageName = packageName,
                     label = label,
@@ -351,33 +347,20 @@ class Scanner(private val context: Context) {
                     packageInfo = info,
                     sourceLabel = "APK: $name",
                     cveDeepScan = true,
-                ).let { raw ->
-                    if (alreadyInstalled) raw.filterNot {
-                        RuleCatalog.byId[it.ruleId]?.category == ScanCategory.PACKAGE
-                    } else {
-                        raw
-                    }
-                }.withoutRootForRootExploit()
+                ).withoutRootForRootExploit()
                 if (findings.isEmpty()) {
-                    notices += ScanNotice(
-                        if (alreadyInstalled) "该 APK 对应的应用已安装，不作为安装包显示：$name"
-                        else "未命中规则：$name",
-                    )
+                    notices += ScanNotice("未命中规则：$name")
                     file.delete()
                     return@forEachIndexed
                 }
                 val ruleIds = findings.map { it.ruleId }.distinct().take(10).joinToString(", ")
-                val summaryFindings = if (alreadyInstalled) {
-                    emptyList()
-                } else {
-                    listOf(
-                        RawFinding(
-                            "PKG-APK-001",
-                            file.absolutePath,
-                            "外部 APK 命中风险规则: $ruleIds",
-                        ),
-                    )
-                }
+                val summaryFindings = listOf(
+                    RawFinding(
+                        "PKG-APK-001",
+                        file.absolutePath,
+                        "外部 APK 命中风险规则: $ruleIds",
+                    ),
+                )
                 val matches = Aggregation.merge(findings + summaryFindings)
                 if (matches.isNotEmpty()) {
                     groups += TargetGroup(

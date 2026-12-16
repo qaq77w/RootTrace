@@ -1,7 +1,7 @@
 {
-  "versionCode": 9,
-  "versionName": "1.5.2",
+  "versionCode": 10,
+  "versionName": "1.5.3",
   "apkUrl": "https://raw.githubusercontent.com/qaq77w/RootTrace/refs/heads/main/apk/RootTrace-latest.apk",
   "releaseUrl": "https://github.com/qaq77w/RootTrace/releases",
-  "notes": "修复 CVE 漏报：所有已安装应用的 DEX 与 resources.arsc 都会扫描 CVE，分包 APK、原生库/资源，以及共享存储里的 .so/.ko/.bin/.img/.dex 二进制文件和 Root 模块内核模块/原生库也会检查，并支持 UTF-16 字符串。修复卸载无反应：增加 Android 11+ 卸载所需的 REQUEST_DELETE_PACKAGES 普通权限，点击卸载直接打开系统卸载界面。"
+  "notes": "修复有风险 APK 不显示：不再因为同名应用已经安装而跳过手机存储中的 APK 文件，FinaSU_v2.0.5.apk 等风险安装包会出现在安装包分类；同包名同版本重复文件仍去重。已安装应用的文件副本只在安装包分类展示，不会在 Root/LSP 分类重复显示；CVE 命中仍进入漏洞检测。"
 }

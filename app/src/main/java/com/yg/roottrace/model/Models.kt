@@ -73,9 +73,11 @@ data class TargetGroup(
     val removal: Removal? = null,
     val packageName: String? = null,
     val path: String? = null,
+    /** Optional display filter; hits stay available in the detail view. */
+    val displayCategories: List<ScanCategory>? = null,
 ) {
     val categories: List<ScanCategory>
-        get() = hits.map { it.rule.category }.distinct()
+        get() = displayCategories ?: hits.map { it.rule.category }.distinct()
 
     val severity: Severity
         get() = hits.maxOfOrNull { it.rule.severity } ?: Severity.INFO
@@ -118,7 +120,7 @@ data class ScanReport(
         get() = targets.count { it.severity.rank >= Severity.HIGH.rank }
 
     fun count(category: ScanCategory): Int =
-        targets.count { group -> group.hits.any { it.rule.category == category } }
+        targets.count { group -> group.categories.contains(category) }
 
     fun generatedLabel(): String =
         SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(generatedAt))

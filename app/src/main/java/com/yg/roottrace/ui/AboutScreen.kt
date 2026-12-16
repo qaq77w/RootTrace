@@ -107,7 +107,7 @@ fun AboutScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "RootTrace 是一个本地安卓环境与安装包检测工具，用于查看设备上的 ACE/Hook 环境、Root 管理器、CVE 高危漏洞、LSP 模块和文件管理器中的未安装 APK。",
+                        text = "RootTrace 是一个本地安卓环境与安装包检测工具，用于查看设备上的 ACE/Hook 环境、Root 管理器、CVE 高危漏洞、LSP 模块和手机存储中的 APK 文件。",
                         color = colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
@@ -124,7 +124,7 @@ fun AboutScreen(
                     AboutBullet("Root 环境", "识别 FinaSU、KernelSU、Magisk、APatch 等 Root 管理器，以及 Root 模块和 Root 脚本。")
                     AboutBullet("漏洞检测", "扫描 App、APK、文件或脚本中的 CVE 编号，联网读取 CVE 官方公开记录并显示完整漏洞名称；只有发现 CVE 或明确的漏洞利用脚本证据时才命中，不再仅凭应用名称或“可以 Root 启动”判定漏洞。")
                     AboutBullet("LSP 模块", "解析 Xposed / LSPosed 模块元数据、Hook 入口和作用域。")
-                    AboutBullet("安装包", "只列出文件管理器中尚未安装的 APK 文件；已安装应用不会混入安装包分类。")
+                    AboutBullet("安装包", "列出手机存储中的风险 APK 文件；文件和已安装应用本身是两条记录，同名应用的升级包/下载副本仍会检查；.pending 等下载临时文件会跳过。")
                     AboutBullet("本地 ADB", "可通过 Shizuku / Stellar 提供的本地 ADB Shell 权限检测进程、系统属性和 /data/local/tmp 脚本。")
                 }
             }

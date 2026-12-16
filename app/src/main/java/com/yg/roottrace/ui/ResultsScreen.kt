@@ -78,7 +78,7 @@ fun CategoryScreen(
     val colors = traceColors()
     val report = state.report
     val categoryTargets = report?.targets?.filter { group ->
-        group.hits.any { it.rule.category == category }
+        group.categories.contains(category)
     }.orEmpty()
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -133,7 +133,7 @@ fun CategoryScreen(
                 EmptyState(
                     title = "还没有${category.label}结果",
                     body = if (category == ScanCategory.PACKAGE) {
-                        "安装包分类只显示文件管理器中尚未安装的 APK；授权后扫描 Download、Documents 等目录。"
+                        "安装包分类扫描手机存储中的 APK 文件；授权后扫描 Download、Documents 和手机存储等目录。"
                     } else {
                         "点击开始检测后，命中的目标会直接列在这里。"
                     },
@@ -189,7 +189,7 @@ fun CategoryScreen(
                 EmptyState(
                     title = "暂无${category.label}命中",
                     body = if (category == ScanCategory.PACKAGE) {
-                        "当前没有发现未安装的风险 APK；已安装应用的 APK 副本不会显示在这里。"
+                        "当前没有发现风险 APK 文件；下载中的 .pending/.trashed 临时文件不会显示。"
                     } else {
                         "本次扫描没有发现符合该分类规则的项目。"
                     },
@@ -260,7 +260,7 @@ private fun CategorySummary(
         Spacer(Modifier.height(8.dp))
         Text(
             text = when (category) {
-                ScanCategory.PACKAGE -> "只统计未安装 APK · 已扫存储 APK ${report.scannedApkFiles} 个"
+                ScanCategory.PACKAGE -> "只统计存储 APK 文件 · 已扫存储 APK ${report.scannedApkFiles} 个"
                 ScanCategory.ROOT -> "Root 管理器与 Root 脚本 · 漏洞检测不在此列"
                 else -> "${report.generatedLabel()} · 应用 ${report.scannedPackages} · 用时 ${"%.1f".format(report.durationMs / 1000.0)} 秒"
             },
@@ -276,7 +276,7 @@ private fun CategorySummary(
 private fun filteredGroups(report: ScanReport, query: String, category: ScanCategory?): List<TargetGroup> {
     val q = query.trim().lowercase()
     return report.targets.filter { group ->
-        val categoryOk = category == null || group.hits.any { it.rule.category == category }
+        val categoryOk = category == null || group.categories.contains(category)
         if (!categoryOk) return@filter false
         if (q.isEmpty()) return@filter true
         group.title.lowercase().contains(q) ||
