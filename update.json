@@ -3,5 +3,5 @@
   "versionName": "1.5.1",
   "apkUrl": "https://raw.githubusercontent.com/qaq77w/RootTrace/refs/heads/main/apk/RootTrace-latest.apk",
   "releaseUrl": "https://github.com/qaq77w/RootTrace/releases",
-  "notes": "修复卸载与删除：应用卸载改用系统卸载确认，无需 Root/ADB；APK 和脚本在没有“所有文件访问”时通过系统文件夹选择器通过 SAF 删除，不再误报需要 Root。修复误报：跳过 .pending/-.trashed 下载临时 APK，不把应用的临时下载副本当安装包；漏洞工具不再仅凭应用名或“可以 Root 启动”判定，必须发现 CVE 或明确的利用脚本证据。"
+  "notes": "修复卸载与删除：应用卸载改用系统卸载确认，无需 Root/ADB；APK 和脚本在没有“所有文件访问”时通过系统文件夹选择器通过 SAF 删除，不再误报需要 Root。修复误报：跳过 .pending-*、.trashed-* 下载临时 APK，不把应用的临时下载副本当安装包；漏洞工具不再仅凭应用名或“可以 Root 启动”判定，必须发现 CVE 或明确的利用脚本证据。"
 }
