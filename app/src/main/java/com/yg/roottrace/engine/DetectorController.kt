@@ -414,6 +414,14 @@ class DetectorController(context: Context) {
         return outcome
     }
 
+    /** Used after the system uninstall screen reports that the app is gone. */
+    fun removeTargetFromReport(groupId: String) {
+        val current = state.report ?: return
+        state = state.copy(
+            report = current.copy(targets = current.targets.filterNot { it.id == groupId }),
+        )
+    }
+
     private fun applyRemovalOutcome(group: TargetGroup, outcome: RemovalOutcome) {
         when (outcome) {
             is RemovalOutcome.Finished -> {

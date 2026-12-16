@@ -70,16 +70,28 @@ fun DetectorApp() {
         var rulesOpen by remember { mutableStateOf(false) }
         var aboutOpen by remember { mutableStateOf(false) }
         var pendingTreeGroup by remember { mutableStateOf<TargetGroup?>(null) }
+        var pendingUninstallGroup by remember { mutableStateOf<TargetGroup?>(null) }
 
         val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (uris.isNotEmpty()) controller.importApks(uris)
         }
         val uninstallLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            // Some vendor installers do not return RESULT_OK reliably. Always
-            // refresh after returning from the system uninstall screen.
-            controller.startScan()
+            val group = pendingUninstallGroup
+            pendingUninstallGroup = null
+            if (group == null) return@rememberLauncherForActivityResult
+            // Check the actual package state instead of trusting vendor-specific
+            // result codes. No full rescan is started from this callback.
+            val packageName = group.packageName ?: group.removal?.packageName
+            if (packageName != null) {
+                val stillInstalled = runCatching {
+                    context.packageManager.getPackageInfo(packageName, 0)
+                    true
+                }.getOrDefault(false)
+                if (!stillInstalled) controller.removeTargetFromReport(group.id)
+            }
         }
-        val launchSystemUninstall: (String) -> Unit = { packageName ->
+        val launchSystemUninstall: (TargetGroup, String) -> Unit = { group, packageName ->
+            pendingUninstallGroup = group
             val uri = Uri.parse("package:$packageName")
             val deleteIntent = Intent(Intent.ACTION_DELETE, uri).apply {
                 putExtra(Intent.EXTRA_RETURN_RESULT, true)
@@ -212,7 +224,7 @@ fun DetectorApp() {
                         // Opening it directly avoids a redundant local dialog.
                         scope.launch {
                             when (val outcome = controller.removeGroup(group)) {
-                                is RemovalOutcome.LaunchSystemUninstall -> launchSystemUninstall(outcome.packageName)
+                                is RemovalOutcome.LaunchSystemUninstall -> launchSystemUninstall(group, outcome.packageName)
                                 else -> Unit
                             }
                         }
@@ -231,7 +243,7 @@ fun DetectorApp() {
                     confirmGroup = null
                     scope.launch {
                         when (val outcome = controller.removeGroup(group)) {
-                            is RemovalOutcome.LaunchSystemUninstall -> launchSystemUninstall(outcome.packageName)
+                            is RemovalOutcome.LaunchSystemUninstall -> launchSystemUninstall(group, outcome.packageName)
                             is RemovalOutcome.RequestStorageAccess -> {
                                 pendingTreeGroup = group
                                 Toast.makeText(context, "请选择包含该文件的文件夹（例如 Download）", Toast.LENGTH_LONG).show()

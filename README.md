@@ -107,6 +107,7 @@ FinaSU 等安装包会命中 `ROOT-APP-014`，`libkernelsu.so` / `libksud.so` �
 ## 卸载与删除
 
 - 卸载应用：点击卸载直接打开系统卸载确认界面，由系统完成卸载，不需要 Root 或本地 ADB。Android 11+ 的 `REQUEST_DELETE_PACKAGES` 普通权限已声明。
+- 系统卸载界面返回后不会自动重新检测整机；只在确认应用已消失时从当前列表移除该项目。
 - 删除共享存储中的 APK / 脚本：已有“所有文件访问”时直接删除；没有该权限时打开系统文件夹选择器，选中包含该文件的目录（如 Download）后通过 SAF 删除，不需要 Root 或本地 ADB。
 - 删除 `/data/adb` 模块、`/data/local/tmp` 等 Root 目录中的文件仍需要 Root。本地 ADB 的 shell 用户没有共享存储写权限，不用于删除文件。
 
