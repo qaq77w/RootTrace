@@ -3,5 +3,5 @@
   "versionName": "1.5.4",
   "apkUrl": "https://raw.githubusercontent.com/qaq77w/RootTrace/refs/heads/main/apk/RootTrace-latest.apk",
   "releaseUrl": "https://github.com/qaq77w/RootTrace/releases",
-  "notes": "修复 DirtyFrag 等漏洞利用软件漏报：增加经过校验的软件指纹映射，DirtyFrag / DFRoot（df.root、libdfroot.so）对应 CVE-2026-43284，即使 APK 中没有写出 CVE 字符串也会命中并联网读取 CVE 官方完整名称；同时保留 CVE 字符串扫描。普通 Root 启动器不会仅凭名称被映射。 另修复点击卸载后自动重新检测的问题：系统卸载界面返回后只检查该应用是否已卸载并从列表移除，不再启动整机扫描。"
+  "notes": "v1.5.4 累计修复：①无 Root 卸载改用系统卸载确认并补 REQUEST_DELETE_PACKAGES，卸载返回后不再自动重检；②共享存储文件删除支持所有文件访问或系统文件夹 SAF 授权，不再误报需要 Root；③风险 APK 不再因同名应用已安装而跳过，FinaSU 等会显示，文件副本不在 Root/LSP 重复；④CVE 检测覆盖应用 DEX/resources、分包、共享存储 .so 等二进制及 Root 模块；⑤DirtyFrag/DFRoot 指纹对应 CVE-2026-43284；⑥不再仅凭名称/Root 启动能力误报漏洞。"
 }
